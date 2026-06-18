@@ -255,6 +255,139 @@ function initSchema(db: Database.Database) {
       sent_to     TEXT    NOT NULL,
       created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS documents (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id         INTEGER REFERENCES leads(id) ON DELETE CASCADE,
+      company_id      INTEGER REFERENCES companies(id) ON DELETE CASCADE,
+      note_id         INTEGER REFERENCES notes(id) ON DELETE SET NULL,
+      file_name       TEXT    NOT NULL,
+      file_path       TEXT    NOT NULL,
+      mime_type       TEXT,
+      file_size       INTEGER,
+      uploaded_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at      TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marketing_campaigns (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      campaign_name       TEXT    NOT NULL,
+      type                TEXT    NOT NULL DEFAULT 'multi-channel',
+      start_date          TEXT,
+      end_date            TEXT,
+      status              TEXT    NOT NULL DEFAULT 'draft',
+      owner_user_id       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      budget              REAL,
+      target_audience     TEXT,
+      leads_generated     INTEGER NOT NULL DEFAULT 0,
+      open_rate           REAL    NOT NULL DEFAULT 0,
+      click_rate          REAL    NOT NULL DEFAULT 0,
+      conversion_rate     REAL    NOT NULL DEFAULT 0,
+      created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+      updated_at          TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marketing_email_templates (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      name                TEXT    NOT NULL,
+      subject             TEXT    NOT NULL,
+      body_text           TEXT    NOT NULL,
+      status              TEXT    NOT NULL DEFAULT 'draft',
+      created_by          INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+      updated_at          TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marketing_segments (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      name                TEXT    NOT NULL UNIQUE,
+      description         TEXT,
+      filters_json        TEXT    NOT NULL DEFAULT '{}',
+      is_dynamic          INTEGER NOT NULL DEFAULT 1,
+      last_refreshed_at   TEXT,
+      created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+      updated_at          TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marketing_forms (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      name                TEXT    NOT NULL,
+      form_type           TEXT    NOT NULL,
+      status              TEXT    NOT NULL DEFAULT 'draft',
+      schema_json         TEXT    NOT NULL DEFAULT '[]',
+      settings_json       TEXT    NOT NULL DEFAULT '{}',
+      created_by          INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+      updated_at          TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marketing_landing_pages (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      title               TEXT    NOT NULL,
+      slug                TEXT    NOT NULL UNIQUE,
+      status              TEXT    NOT NULL DEFAULT 'draft',
+      template_name       TEXT,
+      hero_title          TEXT,
+      hero_subtitle       TEXT,
+      cta_label           TEXT,
+      form_id             INTEGER REFERENCES marketing_forms(id) ON DELETE SET NULL,
+      analytics_json      TEXT    NOT NULL DEFAULT '{}',
+      created_by          INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+      updated_at          TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marketing_newsletters (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      title               TEXT    NOT NULL,
+      subject             TEXT    NOT NULL,
+      content_text        TEXT    NOT NULL,
+      status              TEXT    NOT NULL DEFAULT 'draft',
+      subscriber_segment_id INTEGER REFERENCES marketing_segments(id) ON DELETE SET NULL,
+      scheduled_for       TEXT,
+      sent_at             TEXT,
+      open_rate           REAL    NOT NULL DEFAULT 0,
+      created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+      updated_at          TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marketing_sms_campaigns (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      name                TEXT    NOT NULL,
+      message             TEXT    NOT NULL,
+      status              TEXT    NOT NULL DEFAULT 'draft',
+      target_segment_id   INTEGER REFERENCES marketing_segments(id) ON DELETE SET NULL,
+      scheduled_for       TEXT,
+      delivered_count     INTEGER NOT NULL DEFAULT 0,
+      replied_count       INTEGER NOT NULL DEFAULT 0,
+      converted_count     INTEGER NOT NULL DEFAULT 0,
+      created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+      updated_at          TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS marketing_analytics (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      period_date         TEXT    NOT NULL,
+      campaign_id         INTEGER REFERENCES marketing_campaigns(id) ON DELETE CASCADE,
+      leads_generated     INTEGER NOT NULL DEFAULT 0,
+      cost_per_lead       REAL    NOT NULL DEFAULT 0,
+      open_rate           REAL    NOT NULL DEFAULT 0,
+      click_rate          REAL    NOT NULL DEFAULT 0,
+      conversion_rate     REAL    NOT NULL DEFAULT 0,
+      revenue_generated   REAL    NOT NULL DEFAULT 0,
+      campaign_roi        REAL    NOT NULL DEFAULT 0,
+      created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(period_date, campaign_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_marketing_campaigns_status ON marketing_campaigns(status);
+    CREATE INDEX IF NOT EXISTS idx_marketing_campaigns_type ON marketing_campaigns(type);
+    CREATE INDEX IF NOT EXISTS idx_marketing_segments_dynamic ON marketing_segments(is_dynamic);
+    CREATE INDEX IF NOT EXISTS idx_marketing_forms_status ON marketing_forms(status);
+    CREATE INDEX IF NOT EXISTS idx_marketing_pages_slug ON marketing_landing_pages(slug);
+    CREATE INDEX IF NOT EXISTS idx_marketing_newsletters_status ON marketing_newsletters(status);
+    CREATE INDEX IF NOT EXISTS idx_marketing_sms_status ON marketing_sms_campaigns(status);
+    CREATE INDEX IF NOT EXISTS idx_marketing_analytics_period ON marketing_analytics(period_date);
   `);
 
   // Migrations — safe to run on existing DBs

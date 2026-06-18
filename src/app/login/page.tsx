@@ -1,12 +1,17 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [isDemoMode, setIsDemoMode] = useState(false);
-  const [activation, setActivation] = useState<string | null>(null);
+  const host = typeof window === 'undefined' ? '' : window.location.hostname.toLowerCase();
+  const isDemoHost = host === 'democrm.splendidtechnology.co.uk';
+  const isDemoEnv = process.env.NEXT_PUBLIC_DEMO_MODE === '1' || process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+  const isDemoMode = isDemoHost || isDemoEnv;
+  const activation = typeof window === 'undefined'
+    ? null
+    : new URLSearchParams(window.location.search).get('activated');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -18,16 +23,6 @@ export default function LoginPage() {
   const [showSignup, setShowSignup] = useState(false);
   const showPostRegistrationPanel = isDemoMode && Boolean(registerSuccess);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setActivation(params.get('activated'));
-
-    const host = window.location.hostname.toLowerCase();
-    const isDemoHost = host === 'democrm.splendidtechnology.co.uk';
-    const isDemoEnv = process.env.NEXT_PUBLIC_DEMO_MODE === '1' || process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
-    setIsDemoMode(isDemoHost || isDemoEnv);
-  }, []);
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -35,7 +30,7 @@ export default function LoginPage() {
     const res = await signIn('credentials', { email, password, redirect: false });
     setLoading(false);
     if (res?.ok) {
-      router.push('/dashboard');
+      router.push('/marketing/dashboard');
       router.refresh();
     } else {
       setError('Invalid email or password.');
@@ -89,8 +84,8 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white font-bold text-xl mb-4">ST</div>
-          <h1 className="text-2xl font-bold text-slate-900">Splendid CRM</h1>
-          <p className="text-sm text-slate-600 mt-1">{isDemoMode ? 'Demo Access' : 'Splendid Technology - Internal System'}</p>
+          <h1 className="text-2xl font-bold text-slate-900">Splendid Marketing</h1>
+          <p className="text-sm text-slate-600 mt-1">{isDemoMode ? 'Demo Access' : 'Splendid Marketing - Internal System'}</p>
         </div>
 
         {showPostRegistrationPanel && (
@@ -254,7 +249,7 @@ export default function LoginPage() {
         )}
 
         <p className="text-center text-xs text-slate-500 mt-4">
-          Internal use only · Splendid Technology
+          Internal use only · Splendid Marketing
         </p>
       </div>
     </div>

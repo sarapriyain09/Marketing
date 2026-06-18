@@ -4,18 +4,17 @@ import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 
 const NAV = [
-  { href: '/dashboard',       icon: '⊞', label: 'Dashboard'           },
-  { href: '/ai-assistant',    icon: 'AI', label: 'AI Assistant'       },
-  { href: '/generate',        icon: '⚡', label: 'Prospect Generator'  },
-  { href: '/prospect-finder', icon: '⊙', label: 'Prospect Finder'     },
-  { href: '/prospects',       icon: '◈', label: 'Prospects'            },
-  { href: '/leads',           icon: '◎', label: 'Leads'                },
-  { href: '/campaigns',       icon: '♜', label: 'Campaigns'            },
-  { href: '/pipeline',        icon: '⊟', label: 'Pipeline'             },
-  { href: '/quotes',          icon: '◻', label: 'Quotes'               },
-  { href: '/tasks',           icon: '✓', label: 'Tasks'                },
-  { href: '/upwork',          icon: 'UW', label: 'Upwork Leads'         },
-  { href: '/linkedin',        icon: 'in', label: 'LinkedIn Leads'      },
+  { href: '/marketing/dashboard',          icon: 'M', label: 'Dashboard'          },
+  { href: '/marketing/campaigns',          icon: 'C', label: 'Campaigns'          },
+  { href: '/marketing/linkedin-campaigns', icon: 'LI', label: 'LinkedIn Campaigns' },
+  { href: '/marketing/email-campaigns',    icon: 'E', label: 'Email Campaigns'    },
+  { href: '/marketing/sms-campaigns',      icon: 'S', label: 'SMS Campaigns'      },
+  { href: '/marketing/segments',           icon: 'SG', label: 'Segments'           },
+  { href: '/marketing/forms',              icon: 'F', label: 'Forms'              },
+  { href: '/marketing/landing-pages',      icon: 'LP', label: 'Landing Pages'      },
+  { href: '/marketing/newsletters',        icon: 'N', label: 'Newsletters'        },
+  { href: '/marketing/automations',        icon: 'A', label: 'Automations'        },
+  { href: '/marketing/analytics',          icon: 'AN', label: 'Analytics'          },
 ];
 
 export default function Sidebar() {
@@ -35,7 +34,7 @@ export default function Sidebar() {
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-lg bg-[#2f65c8] shadow-sm flex items-center justify-center text-white font-bold text-sm">ST</div>
           <div>
-            <div className="text-sm font-bold text-[#edf3ff] leading-tight">Splendid CRM</div>
+            <div className="text-sm font-bold text-[#edf3ff] leading-tight">Splendid Marketing</div>
             <div className="text-xs text-[#b8c8e6]">Splendid Technology</div>
           </div>
         </div>
@@ -43,8 +42,9 @@ export default function Sidebar() {
 
       {/* Nav */}
       <nav className="flex-1 px-3 py-3 space-y-1">
+        <div className="px-3 py-2 text-[11px] font-semibold tracking-wide text-[#8fa7d1] uppercase">Marketing</div>
         {navItems.map(({ href, icon, label }) => {
-          const active = href === '/dashboard' ? path === '/dashboard' : path.startsWith(href);
+          const active = path === href || path.startsWith(`${href}/`);
           return (
             <Link
               key={href}

@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
   const fromEmail = process.env.SMTP_USER;
   const replyTo = process.env.SMTP_REPLY_TO ?? fromEmail;
 
-  const subject = `Splendid CRM Morning Brief - ${briefDate}`;
+  const subject = `Splendid Marketing Morning Brief - ${briefDate}`;
   const lines = [
     `Morning Brief (${briefDate})`,
     '',

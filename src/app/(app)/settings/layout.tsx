@@ -8,7 +8,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   const role = (session?.user as { role?: string } | undefined)?.role;
 
   if (isDemoMode() || role !== 'admin') {
-    redirect('/dashboard');
+    redirect('/marketing/dashboard');
   }
 
   return <>{children}</>;
