@@ -6,8 +6,8 @@ import Providers from "./providers";
 const geist = Geist({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Splendid Marketing",
-  description: "Splendid Technology — Marketing Platform",
+  title: "Velynxia Marketing",
+  description: "Velynxia — Marketing Platform",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
