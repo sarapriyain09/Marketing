@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
-import { getDb } from '@/lib/db';
+import { queryAll, queryOne } from '@/lib/db-client';
 
 type TotalsRow = {
   campaign_roi: number | null;
@@ -19,23 +19,21 @@ export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
 
-  const db = getDb();
-
-  const campaignsByStatus = db.prepare(`
+  const campaignsByStatus = await queryAll(`
     SELECT status, COUNT(*) AS count
     FROM marketing_campaigns
     GROUP BY status
     ORDER BY count DESC
-  `).all() as Array<{ status: string; count: number }>;
+  `) as Array<{ status: string; count: number }>;
 
-  const campaignsByType = db.prepare(`
+  const campaignsByType = await queryAll(`
     SELECT type, COUNT(*) AS count
     FROM marketing_campaigns
     GROUP BY type
     ORDER BY count DESC
-  `).all() as Array<{ type: string; count: number }>;
+  `) as Array<{ type: string; count: number }>;
 
-  const totals = db.prepare(`
+  const totals = await queryOne(`
     SELECT
       AVG(campaign_roi) AS campaign_roi,
       SUM(leads_generated) AS leads_generated,
@@ -45,16 +43,16 @@ export async function GET() {
       AVG(conversion_rate) AS conversion_rate,
       SUM(revenue_generated) AS revenue_generated
     FROM marketing_analytics
-  `).get() as TotalsRow | undefined;
+  `) as TotalsRow | undefined;
 
-  const totalCampaigns = (db.prepare('SELECT COUNT(*) AS c FROM marketing_campaigns').get() as CountRow).c;
-  const activeCampaigns = (db.prepare("SELECT COUNT(*) AS c FROM marketing_campaigns WHERE status = 'active'").get() as CountRow).c;
+  const totalCampaigns = (await queryOne('SELECT COUNT(*) AS c FROM marketing_campaigns') as CountRow).c;
+  const activeCampaigns = (await queryOne("SELECT COUNT(*) AS c FROM marketing_campaigns WHERE status = 'active'") as CountRow).c;
 
-  const marketingLeads = (db.prepare(`
+  const marketingLeads = (await queryOne(`
     SELECT COUNT(*) AS c
     FROM leads
     WHERE source IN ('linkedin', 'website', 'google', 'referral', 'manual', 'other')
-  `).get() as CountRow).c;
+  `) as CountRow).c;
 
   return NextResponse.json({
     totalCampaigns,

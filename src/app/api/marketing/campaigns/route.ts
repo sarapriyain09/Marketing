@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
-import { getDb } from '@/lib/db';
+import { queryAll, queryOne, runStatement } from '@/lib/db-client';
 
 type CampaignType = 'linkedin' | 'email' | 'sms' | 'multi-channel';
 type CampaignStatus = 'draft' | 'active' | 'paused' | 'completed';
@@ -32,7 +32,6 @@ export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
 
-  const db = getDb();
   const { searchParams } = new URL(req.url);
   const status = searchParams.get('status');
   const type = searchParams.get('type');
@@ -56,12 +55,12 @@ export async function GET(req: NextRequest) {
   }
   if (search?.trim()) {
     const q = `%${search.trim()}%`;
-    sql += ' AND (mc.campaign_name LIKE ? OR COALESCE(mc.target_audience, \"\") LIKE ?)';
+    sql += ' AND (mc.campaign_name LIKE ? OR COALESCE(mc.target_audience, \'\') LIKE ?)';
     params.push(q, q);
   }
 
   sql += ' ORDER BY mc.created_at DESC';
-  const rows = db.prepare(sql).all(...params) as MarketingCampaignRow[];
+  const rows = await queryAll(sql, params) as MarketingCampaignRow[];
   return NextResponse.json(rows);
 }
 
@@ -83,18 +82,17 @@ export async function POST(req: NextRequest) {
     ? (body.status as CampaignStatus)
     : 'draft';
 
-  const db = getDb();
   const ownerEmail = session.user?.email ?? '';
-  const owner = db.prepare('SELECT id FROM users WHERE email = ?').get(ownerEmail) as { id: number } | undefined;
+  const owner = await queryOne('SELECT id FROM users WHERE email = ?', [ownerEmail]) as { id: number } | undefined;
 
-  const result = db.prepare(`
+  const result = await runStatement(`
     INSERT INTO marketing_campaigns
       (campaign_name, type, start_date, end_date, status, owner_user_id, budget, target_audience,
        leads_generated, open_rate, click_rate, conversion_rate, updated_at)
     VALUES
       (@campaign_name, @type, @start_date, @end_date, @status, @owner_user_id, @budget, @target_audience,
        @leads_generated, @open_rate, @click_rate, @conversion_rate, datetime('now'))
-  `).run({
+  `, {
     campaign_name: campaignName,
     type,
     start_date: body.start_date ?? null,
@@ -109,12 +107,12 @@ export async function POST(req: NextRequest) {
     conversion_rate: typeof body.conversion_rate === 'number' ? body.conversion_rate : 0,
   });
 
-  const inserted = db.prepare(`
+  const inserted = await queryOne(`
     SELECT mc.*, u.name AS owner_name
     FROM marketing_campaigns mc
     LEFT JOIN users u ON u.id = mc.owner_user_id
     WHERE mc.id = ?
-  `).get(result.lastInsertRowid) as MarketingCampaignRow | undefined;
+  `, [Number(result.lastInsertId)]) as MarketingCampaignRow | undefined;
 
   if (!inserted) {
     return NextResponse.json({ error: 'Campaign creation failed' }, { status: 500 });
