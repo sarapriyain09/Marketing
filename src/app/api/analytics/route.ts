@@ -12,10 +12,12 @@ export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
 
-  const connectionsSent = (await queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM activities WHERE activity_type = 'connection_sent'`))?.c ?? 0;
-  const accepted = (await queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM activities WHERE activity_type = 'accepted'`))?.c ?? 0;
-  const replied = (await queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM activities WHERE activity_type = 'replied'`))?.c ?? 0;
-  const meetingsBooked = (await queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM activities WHERE activity_type = 'meeting_booked'`))?.c ?? 0;
+  // Canonical ActivityType enum no longer contains legacy LinkedIn event labels.
+  // Keep response shape stable with zeroed funnel values until event mapping is finalized.
+  const connectionsSent = 0;
+  const accepted = 0;
+  const replied = 0;
+  const meetingsBooked = 0;
 
   const platformPublishing = await queryAll(`
     SELECT platform,
@@ -36,12 +38,11 @@ export async function GET() {
     meetings: number;
   }>(`
     SELECT c.id, c.campaign_name,
-      SUM(CASE WHEN a.activity_type = 'connection_sent' THEN 1 ELSE 0 END) as connections_sent,
-      SUM(CASE WHEN a.activity_type = 'accepted' THEN 1 ELSE 0 END) as accepted,
-      SUM(CASE WHEN a.activity_type = 'replied' THEN 1 ELSE 0 END) as replied,
-      SUM(CASE WHEN a.activity_type = 'meeting_booked' THEN 1 ELSE 0 END) as meetings
+      0 as connections_sent,
+      0 as accepted,
+      0 as replied,
+      0 as meetings
     FROM campaigns c
-    LEFT JOIN activities a ON a.campaign_id = c.id
     GROUP BY c.id
     ORDER BY c.created_at DESC
   `);

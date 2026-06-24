@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE="${1:-https://demo.crm.splendidtechnology.co.uk}"
-EMAIL="${2:-admin@splendidtechnology.co.uk}"
+BASE="${1:-https://demo.crm.velynxia.com}"
+EMAIL="${2:-admin@velynxia.com}"
 PASSWORD="${3:-Splendid2024!}"
 
 TMPDIR="$(mktemp -d)"

@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const baseUrl = process.env.NEXTAUTH_URL ?? 'https://crm.splendidtechnology.co.uk';
+  const baseUrl = process.env.NEXTAUTH_URL ?? 'https://crm.velynxia.com';
   const recordingCallbackUrl = `${baseUrl}/api/prospects/call/recording?leadId=${leadId ?? ''}`;
 
   const twiml = new twilio.twiml.VoiceResponse();

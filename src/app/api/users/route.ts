@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { queryAll, queryOne, runStatement } from '@/lib/db-client';
 import { getServerSession } from 'next-auth';
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'crypto';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { isDemoMode } from '@/lib/app-mode';
 
@@ -29,8 +30,10 @@ export async function POST(req: NextRequest) {
   if (existing) return NextResponse.json({ error: 'Email already in use.' }, { status: 409 });
 
   const hash = await bcrypt.hash(password, 12);
-  const result = await runStatement(`INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)`, [
-    name.trim(), email.toLowerCase().trim(), hash, requestedRole === 'admin' ? 'admin' : 'user'
+  const uuid = randomUUID();
+  const legacyId = `usr_${uuid.replace(/-/g, '').slice(0, 24)}`;
+  const result = await runStatement(`INSERT INTO users (id_text_legacy, uuid, name, email, "passwordHash", role, "createdAt", "updatedAt") VALUES (?, ?, ?, ?, ?, ?, now(), now())`, [
+    legacyId, uuid, name.trim(), email.toLowerCase().trim(), hash, requestedRole === 'admin' ? 'ADMIN' : 'USER'
   ]);
   const user = await queryOne(`SELECT id, name, email, role, created_at FROM users WHERE id = ?`, [Number(result.lastInsertId)]);
   return NextResponse.json(user, { status: 201 });

@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; SplendidCRMBot/1.0; +https://splendidtechnology.co.uk)',
+        'User-Agent': 'Mozilla/5.0 (compatible; SplendidCRMBot/1.0; +https://velynxia.com)',
       },
       redirect: 'follow',
     });

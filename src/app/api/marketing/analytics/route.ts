@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { queryAll, queryOne } from '@/lib/db-client';
+import { ensureCampaignModuleTables } from '@/lib/marketing-campaign-module';
 
 type TotalsRow = {
   campaign_roi: number | null;
@@ -19,6 +20,8 @@ export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
 
+  await ensureCampaignModuleTables();
+
   const campaignsByStatus = await queryAll(`
     SELECT status, COUNT(*) AS count
     FROM marketing_campaigns
@@ -27,9 +30,9 @@ export async function GET() {
   `) as Array<{ status: string; count: number }>;
 
   const campaignsByType = await queryAll(`
-    SELECT type, COUNT(*) AS count
+    SELECT channel AS type, COUNT(*) AS count
     FROM marketing_campaigns
-    GROUP BY type
+    GROUP BY channel
     ORDER BY count DESC
   `) as Array<{ type: string; count: number }>;
 
@@ -46,13 +49,24 @@ export async function GET() {
   `) as TotalsRow | undefined;
 
   const totalCampaigns = (await queryOne('SELECT COUNT(*) AS c FROM marketing_campaigns') as CountRow).c;
-  const activeCampaigns = (await queryOne("SELECT COUNT(*) AS c FROM marketing_campaigns WHERE status = 'active'") as CountRow).c;
+  const activeCampaigns = (await queryOne("SELECT COUNT(*) AS c FROM marketing_campaigns WHERE status = 'ACTIVE'") as CountRow).c;
 
   const marketingLeads = (await queryOne(`
     SELECT COUNT(*) AS c
     FROM leads
     WHERE source IN ('linkedin', 'website', 'google', 'referral', 'manual', 'other')
   `) as CountRow).c;
+
+  const dashboard = await queryOne<{
+    sms_sent: number | null;
+    landing_page_visits: number | null;
+    demo_requests: number | null;
+  }>(`
+    SELECT
+      COALESCE((SELECT SUM(sent_count) FROM marketing_sms_templates), 0) AS sms_sent,
+      COALESCE((SELECT SUM(landing_page_visits) FROM marketing_campaign_analytics), 0) AS landing_page_visits,
+      COALESCE((SELECT SUM(demo_requests) FROM marketing_campaign_analytics), 0) AS demo_requests
+  `);
 
   return NextResponse.json({
     totalCampaigns,
@@ -65,6 +79,9 @@ export async function GET() {
     clickRate: Number(totals?.click_rate ?? 0),
     conversionRate: Number(totals?.conversion_rate ?? 0),
     revenueGenerated: Number(totals?.revenue_generated ?? 0),
+    smsSent: Number(dashboard?.sms_sent ?? 0),
+    landingPageVisits: Number(dashboard?.landing_page_visits ?? 0),
+    demoRequests: Number(dashboard?.demo_requests ?? 0),
     campaignsByStatus,
     campaignsByType,
   });

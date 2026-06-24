@@ -1,46 +1,193 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { CAMPAIGN_STATUSES, CAMPAIGN_TYPES } from '@/lib/marketing-config';
+import { useEffect, useMemo, useState } from 'react';
 
-type CampaignType = (typeof CAMPAIGN_TYPES)[number];
-type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
-
-type MarketingCampaign = {
+type Campaign = {
   id: number;
   campaign_name: string;
-  type: CampaignType;
+  campaign_type: string;
+  stage: string;
+  status: string;
   start_date: string | null;
   end_date: string | null;
-  status: CampaignStatus;
-  owner_user_id: number | null;
   owner_name: string | null;
-  budget: number | null;
-  target_audience: string | null;
-  leads_generated: number;
-  open_rate: number;
-  click_rate: number;
-  conversion_rate: number;
-  created_at: string;
-  updated_at: string;
 };
 
-const INITIAL_FORM = {
-  campaign_name: '',
-  type: 'multi-channel' as CampaignType,
+type CampaignDetails = Campaign & {
+  email_templates: Array<Record<string, unknown>>;
+  sms_templates: Array<Record<string, unknown>>;
+  social_posts: Array<Record<string, unknown>>;
+  landing_pages: Array<Record<string, unknown>>;
+  forms: Array<Record<string, unknown>>;
+  tasks: Array<Record<string, unknown>>;
+  timeline: Array<Record<string, unknown>>;
+};
+
+type AssetType = 'email' | 'sms' | 'social' | 'landing' | 'form' | 'task';
+
+type EditingAsset = {
+  assetType: AssetType;
+  assetId: number;
+} | null;
+
+type InlineEditState = {
+  assetType: AssetType;
+  assetId: number;
+  draft: Record<string, unknown>;
+  slugManuallyEdited: boolean;
+} | null;
+
+const DEFAULT_CAMPAIGN_FORM = {
+  campaign_name: 'Velynxia AI Media Suite Launch',
+  campaign_type: 'Product Launch',
+  stage: 'Active',
+  status: 'active',
+  type: 'multi-channel',
+  description: 'Product launch campaign managed from Marketing dashboard.',
+  objective: 'Generate demo requests and early adopters',
   start_date: '',
   end_date: '',
-  status: 'draft' as CampaignStatus,
-  budget: '',
-  target_audience: '',
+  owner_name: 'Marketing Team',
 };
 
+const DEFAULT_ASSET_FORM = {
+  assetType: 'email' as AssetType,
+  template_name: '',
+  subject: '',
+  body: '',
+  message: '',
+  post_title: '',
+  platform: 'LinkedIn',
+  post_content: '',
+  page_name: '',
+  url_slug: '',
+  headline: '',
+  description: '',
+  cta: '',
+  form_name: '',
+  fields_csv: 'name,email,company,role',
+  task_name: '',
+  assigned_to: '',
+  due_date: '',
+  status: 'Draft',
+};
+
+function valueAsString(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number') return String(value);
+  return '';
+}
+
+function valueAsNumber(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function draftString(draft: Record<string, unknown>, key: string): string {
+  if (key === 'fields' && Array.isArray(draft.fields)) {
+    return draft.fields.map((field) => valueAsString(field)).join(',');
+  }
+  return valueAsString(draft[key]);
+}
+
+function isNumericKey(key: string): boolean {
+  return [
+    'open_rate',
+    'click_rate',
+    'sent_count',
+    'delivery_rate',
+    'engagement',
+    'visits',
+    'conversions',
+    'conversion_rate',
+    'submissions',
+  ].includes(key);
+}
+
+function isDateKey(key: string): boolean {
+  return ['due_date', 'scheduled_date', 'sent_date', 'published_date'].includes(key);
+}
+
+function isTextareaKey(key: string): boolean {
+  return ['body', 'message', 'post_content', 'description'].includes(key);
+}
+
+function toSlug(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function getInlineValidationError(assetType: AssetType, draft: Record<string, unknown>): string | null {
+  if (assetType === 'email') {
+    if (!valueAsString(draft.template_name).trim()) return 'Template is required.';
+    if (!valueAsString(draft.subject).trim()) return 'Subject is required.';
+    if (!valueAsString(draft.body).trim()) return 'Body is required.';
+    return null;
+  }
+
+  if (assetType === 'sms') {
+    if (!valueAsString(draft.template_name).trim()) return 'Template is required.';
+    if (!valueAsString(draft.message).trim()) return 'Message is required.';
+    return null;
+  }
+
+  if (assetType === 'social') {
+    if (!valueAsString(draft.post_title).trim()) return 'Post title is required.';
+    if (!valueAsString(draft.platform).trim()) return 'Platform is required.';
+    if (!valueAsString(draft.post_content).trim()) return 'Post content is required.';
+    return null;
+  }
+
+  if (assetType === 'landing') {
+    if (!valueAsString(draft.page_name).trim()) return 'Page name is required.';
+    if (!valueAsString(draft.url_slug).trim()) return 'URL slug is required.';
+    if (!valueAsString(draft.headline).trim()) return 'Headline is required.';
+    return null;
+  }
+
+  if (assetType === 'form') {
+    if (!valueAsString(draft.form_name).trim()) return 'Form name is required.';
+    return null;
+  }
+
+  if (!valueAsString(draft.task_name).trim()) return 'Task name is required.';
+  return null;
+}
+
+function isRequiredInlineField(assetType: AssetType, key: string): boolean {
+  if (assetType === 'email') return ['template_name', 'subject', 'body'].includes(key);
+  if (assetType === 'sms') return ['template_name', 'message'].includes(key);
+  if (assetType === 'social') return ['post_title', 'platform', 'post_content'].includes(key);
+  if (assetType === 'landing') return ['page_name', 'url_slug', 'headline'].includes(key);
+  if (assetType === 'form') return ['form_name'].includes(key);
+  return ['task_name'].includes(key);
+}
+
 export default function MarketingCampaignsPage() {
-  const [campaigns, setCampaigns] = useState<MarketingCampaign[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [details, setDetails] = useState<CampaignDetails | null>(null);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [campaignForm, setCampaignForm] = useState(DEFAULT_CAMPAIGN_FORM);
+  const [assetForm, setAssetForm] = useState(DEFAULT_ASSET_FORM);
+  const [editingAsset, setEditingAsset] = useState<EditingAsset>(null);
+  const [inlineEdit, setInlineEdit] = useState<InlineEditState>(null);
+
+  const selectedCampaign = useMemo(
+    () => campaigns.find((campaign) => campaign.id === selectedCampaignId) ?? null,
+    [campaigns, selectedCampaignId]
+  );
+
+  const inlineValidationError = useMemo(() => {
+    if (!inlineEdit) return null;
+    return getInlineValidationError(inlineEdit.assetType, inlineEdit.draft);
+  }, [inlineEdit]);
 
   async function loadCampaigns() {
     setLoading(true);
@@ -48,8 +195,12 @@ export default function MarketingCampaignsPage() {
     try {
       const res = await fetch('/api/marketing/campaigns');
       if (!res.ok) throw new Error('Failed to load campaigns');
-      const rows = (await res.json()) as MarketingCampaign[];
-      setCampaigns(Array.isArray(rows) ? rows : []);
+      const rows = (await res.json()) as Campaign[];
+      const next = Array.isArray(rows) ? rows : [];
+      setCampaigns(next);
+      if (!selectedCampaignId && next.length > 0) {
+        setSelectedCampaignId(next[0].id);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load campaigns');
     } finally {
@@ -57,38 +208,49 @@ export default function MarketingCampaignsPage() {
     }
   }
 
+  async function loadCampaignDetails(campaignId: number) {
+    setError('');
+    try {
+      const res = await fetch(`/api/marketing/campaigns?id=${campaignId}`);
+      if (!res.ok) throw new Error('Failed to load campaign details');
+      const data = (await res.json()) as CampaignDetails;
+      setDetails(data);
+    } catch (err) {
+      setDetails(null);
+      setError(err instanceof Error ? err.message : 'Failed to load campaign details');
+    }
+  }
+
   useEffect(() => {
-    fetch('/api/marketing/campaigns')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Failed to load campaigns'))))
-      .then((rows: MarketingCampaign[]) => {
-        setCampaigns(Array.isArray(rows) ? rows : []);
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Failed to load campaigns');
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+    loadCampaigns();
   }, []);
 
+  useEffect(() => {
+    if (selectedCampaignId) {
+      loadCampaignDetails(selectedCampaignId);
+    }
+  }, [selectedCampaignId]);
+
   async function createCampaign() {
-    if (!form.campaign_name.trim()) {
+    if (!campaignForm.campaign_name.trim()) {
       setError('Campaign Name is required.');
       return;
     }
 
     setSaving(true);
     setError('');
-
     try {
       const payload = {
-        campaign_name: form.campaign_name.trim(),
-        type: form.type,
-        start_date: form.start_date || null,
-        end_date: form.end_date || null,
-        status: form.status,
-        budget: form.budget ? Number(form.budget) : null,
-        target_audience: form.target_audience.trim() || null,
+        campaign_name: campaignForm.campaign_name.trim(),
+        campaign_type: campaignForm.campaign_type,
+        stage: campaignForm.stage,
+        status: campaignForm.status,
+        type: campaignForm.type,
+        description: campaignForm.description,
+        objective: campaignForm.objective,
+        start_date: campaignForm.start_date || null,
+        end_date: campaignForm.end_date || null,
+        owner_name: campaignForm.owner_name || null,
       };
 
       const res = await fetch('/api/marketing/campaigns', {
@@ -102,9 +264,10 @@ export default function MarketingCampaignsPage() {
         throw new Error((body as { error?: string }).error ?? 'Campaign creation failed');
       }
 
-      const created = (await res.json()) as MarketingCampaign;
-      setCampaigns((prev) => [created, ...prev]);
-      setForm(INITIAL_FORM);
+      const created = (await res.json()) as Campaign;
+      setCampaignForm(DEFAULT_CAMPAIGN_FORM);
+      await loadCampaigns();
+      setSelectedCampaignId(created.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Campaign creation failed');
     } finally {
@@ -112,139 +275,599 @@ export default function MarketingCampaignsPage() {
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-100">Campaigns</h1>
-        <p className="text-sm text-slate-400 mt-1">Central place for all marketing campaigns.</p>
-      </div>
+  function resetAssetForm() {
+    setAssetForm(DEFAULT_ASSET_FORM);
+    setEditingAsset(null);
+  }
 
-      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-        <h2 className="text-sm font-semibold text-slate-200">Create Campaign</h2>
+  function startInlineEdit(assetType: AssetType, item: Record<string, unknown>) {
+    const nextDraft = { ...item };
+    if (Array.isArray(nextDraft.fields)) {
+      nextDraft.fields = nextDraft.fields.map((field) => valueAsString(field)).join(',');
+    }
+    if (nextDraft.due_date) {
+      nextDraft.due_date = valueAsString(nextDraft.due_date).slice(0, 10);
+    }
+    const pageNameSlug = toSlug(valueAsString(nextDraft.page_name));
+    const existingSlug = toSlug(valueAsString(nextDraft.url_slug));
+    const slugManuallyEdited =
+      assetType === 'landing' ? existingSlug.length > 0 && existingSlug !== pageNameSlug : false;
+    setInlineEdit({ assetType, assetId: valueAsNumber(item.id), draft: nextDraft, slugManuallyEdited });
+  }
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-          <input
-            value={form.campaign_name}
-            onChange={(e) => setForm((prev) => ({ ...prev, campaign_name: e.target.value }))}
-            placeholder="Campaign Name"
-            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100"
-          />
+  function cancelInlineEdit() {
+    setInlineEdit(null);
+  }
 
-          <select
-            value={form.type}
-            onChange={(e) => setForm((prev) => ({ ...prev, type: e.target.value as CampaignType }))}
-            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100"
-          >
-            {CAMPAIGN_TYPES.map((type) => (
-              <option key={type} value={type}>{type}</option>
-            ))}
-          </select>
+  function updateInlineField(key: string, value: string) {
+    setInlineEdit((prev) => {
+      if (!prev) return null;
 
-          <select
-            value={form.status}
-            onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value as CampaignStatus }))}
-            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100"
-          >
-            {CAMPAIGN_STATUSES.map((status) => (
-              <option key={status} value={status}>{status}</option>
-            ))}
-          </select>
+      if (prev.assetType === 'landing') {
+        if (key === 'url_slug') {
+          return {
+            ...prev,
+            slugManuallyEdited: true,
+            draft: {
+              ...prev.draft,
+              url_slug: toSlug(value),
+            },
+          };
+        }
 
-          <input
-            value={form.budget}
-            onChange={(e) => setForm((prev) => ({ ...prev, budget: e.target.value }))}
-            type="number"
-            min={0}
-            step="0.01"
-            placeholder="Budget"
-            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100"
-          />
+        if (key === 'page_name') {
+          const nextDraft: Record<string, unknown> = {
+            ...prev.draft,
+            page_name: value,
+          };
 
-          <input
-            value={form.start_date}
-            onChange={(e) => setForm((prev) => ({ ...prev, start_date: e.target.value }))}
-            type="date"
-            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100"
-          />
+          if (!prev.slugManuallyEdited) {
+            nextDraft.url_slug = toSlug(value);
+          }
 
-          <input
-            value={form.end_date}
-            onChange={(e) => setForm((prev) => ({ ...prev, end_date: e.target.value }))}
-            type="date"
-            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100"
-          />
+          return {
+            ...prev,
+            draft: nextDraft,
+          };
+        }
+      }
 
-          <input
-            value={form.target_audience}
-            onChange={(e) => setForm((prev) => ({ ...prev, target_audience: e.target.value }))}
-            placeholder="Target Audience"
-            className="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100"
-          />
-        </div>
+      return {
+        ...prev,
+        draft: {
+          ...prev.draft,
+          [key]: value,
+        },
+      };
+    });
+  }
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={createCampaign}
-            disabled={saving}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white text-sm rounded-lg"
-          >
-            {saving ? 'Saving...' : 'Create Campaign'}
-          </button>
-          {error && <span className="text-xs text-rose-300">{error}</span>}
-        </div>
-      </section>
+  function resetInlineSlugToAuto() {
+    setInlineEdit((prev) => {
+      if (!prev || prev.assetType !== 'landing') return prev;
+      const nextSlug = toSlug(valueAsString(prev.draft.page_name));
+      return {
+        ...prev,
+        slugManuallyEdited: false,
+        draft: {
+          ...prev.draft,
+          url_slug: nextSlug,
+        },
+      };
+    });
+  }
 
-      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-sm font-semibold text-slate-200">Campaign List</h2>
-          <button onClick={loadCampaigns} className="text-xs text-blue-300 hover:text-blue-200">Refresh</button>
-        </div>
+  async function saveInlineEdit() {
+    if (!selectedCampaignId || !inlineEdit) return;
 
+    const validationError = getInlineValidationError(inlineEdit.assetType, inlineEdit.draft);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      const draft = inlineEdit.draft;
+      const payload: Record<string, unknown> = {
+        campaignId: selectedCampaignId,
+        assetType: inlineEdit.assetType,
+        assetId: inlineEdit.assetId,
+      };
+
+      if (inlineEdit.assetType === 'email') {
+        payload.template_name = valueAsString(draft.template_name);
+        payload.subject = valueAsString(draft.subject);
+        payload.body = valueAsString(draft.body);
+        payload.status = valueAsString(draft.status) || 'Draft';
+      } else if (inlineEdit.assetType === 'sms') {
+        payload.template_name = valueAsString(draft.template_name);
+        payload.message = valueAsString(draft.message);
+        payload.status = valueAsString(draft.status) || 'Draft';
+      } else if (inlineEdit.assetType === 'social') {
+        payload.post_title = valueAsString(draft.post_title);
+        payload.platform = valueAsString(draft.platform);
+        payload.post_content = valueAsString(draft.post_content);
+        payload.status = valueAsString(draft.status) || 'Draft';
+      } else if (inlineEdit.assetType === 'landing') {
+        payload.page_name = valueAsString(draft.page_name);
+        payload.url_slug = valueAsString(draft.url_slug);
+        payload.headline = valueAsString(draft.headline);
+        payload.description = valueAsString(draft.description);
+        payload.cta = valueAsString(draft.cta);
+      } else if (inlineEdit.assetType === 'form') {
+        payload.form_name = valueAsString(draft.form_name);
+        payload.fields = valueAsString(draft.fields)
+          .split(',')
+          .map((field) => field.trim())
+          .filter(Boolean);
+        payload.submissions = valueAsNumber(draft.submissions);
+        payload.conversion_rate = valueAsNumber(draft.conversion_rate);
+      } else {
+        payload.task_name = valueAsString(draft.task_name);
+        payload.assigned_to = valueAsString(draft.assigned_to) || null;
+        payload.due_date = valueAsString(draft.due_date) || null;
+        payload.status = valueAsString(draft.status) || 'Pending';
+      }
+
+      const res = await fetch('/api/marketing/campaign-assets', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error((body as { error?: string }).error ?? 'Inline asset update failed');
+      }
+
+      await loadCampaignDetails(selectedCampaignId);
+      await loadCampaigns();
+      setInlineEdit(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Inline asset update failed');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function applyAssetToForm(assetType: AssetType, asset: Record<string, unknown>) {
+    const form = {
+      ...DEFAULT_ASSET_FORM,
+      assetType,
+      template_name: valueAsString(asset.template_name),
+      subject: valueAsString(asset.subject),
+      body: valueAsString(asset.body),
+      message: valueAsString(asset.message),
+      post_title: valueAsString(asset.post_title),
+      platform: valueAsString(asset.platform) || 'LinkedIn',
+      post_content: valueAsString(asset.post_content),
+      page_name: valueAsString(asset.page_name),
+      url_slug: valueAsString(asset.url_slug),
+      headline: valueAsString(asset.headline),
+      description: valueAsString(asset.description),
+      cta: valueAsString(asset.cta),
+      form_name: valueAsString(asset.form_name),
+      fields_csv: Array.isArray(asset.fields) ? (asset.fields as unknown[]).map((f) => valueAsString(f)).join(',') : DEFAULT_ASSET_FORM.fields_csv,
+      task_name: valueAsString(asset.task_name),
+      assigned_to: valueAsString(asset.assigned_to),
+      due_date: valueAsString(asset.due_date).slice(0, 10),
+      status: valueAsString(asset.status) || 'Draft',
+    };
+
+    setAssetForm(form);
+    setEditingAsset({ assetType, assetId: valueAsNumber(asset.id) });
+  }
+
+  async function saveAsset() {
+    if (!selectedCampaignId) {
+      setError('Select a campaign first.');
+      return;
+    }
+
+    const payload: Record<string, unknown> = {
+      campaignId: selectedCampaignId,
+      assetType: assetForm.assetType,
+      status: assetForm.status,
+    };
+
+    if (editingAsset) {
+      payload.assetId = editingAsset.assetId;
+    }
+
+    if (assetForm.assetType === 'email') {
+      payload.template_name = assetForm.template_name;
+      payload.subject = assetForm.subject;
+      payload.body = assetForm.body;
+    } else if (assetForm.assetType === 'sms') {
+      payload.template_name = assetForm.template_name;
+      payload.message = assetForm.message;
+    } else if (assetForm.assetType === 'social') {
+      payload.post_title = assetForm.post_title;
+      payload.platform = assetForm.platform;
+      payload.post_content = assetForm.post_content;
+    } else if (assetForm.assetType === 'landing') {
+      payload.page_name = assetForm.page_name;
+      payload.url_slug = assetForm.url_slug;
+      payload.headline = assetForm.headline;
+      payload.description = assetForm.description;
+      payload.cta = assetForm.cta;
+    } else if (assetForm.assetType === 'form') {
+      payload.form_name = assetForm.form_name;
+      payload.fields = assetForm.fields_csv.split(',').map((field) => field.trim()).filter(Boolean);
+    } else {
+      payload.task_name = assetForm.task_name;
+      payload.assigned_to = assetForm.assigned_to || null;
+      payload.due_date = assetForm.due_date || null;
+      payload.status = assetForm.status;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      const method = editingAsset ? 'PATCH' : 'POST';
+      const res = await fetch('/api/marketing/campaign-assets', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error((body as { error?: string }).error ?? `Asset ${editingAsset ? 'update' : 'creation'} failed`);
+      }
+
+      await loadCampaignDetails(selectedCampaignId);
+      await loadCampaigns();
+      resetAssetForm();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Asset save failed');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteAsset(assetType: AssetType, assetId: number) {
+    if (!selectedCampaignId) return;
+    if (!confirm('Delete this asset?')) return;
+
+    setSaving(true);
+    setError('');
+    try {
+      const query = new URLSearchParams({
+        campaignId: String(selectedCampaignId),
+        assetType,
+        assetId: String(assetId),
+      });
+
+      const res = await fetch(`/api/marketing/campaign-assets?${query.toString()}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error((body as { error?: string }).error ?? 'Asset delete failed');
+      }
+
+      await loadCampaignDetails(selectedCampaignId);
+      await loadCampaigns();
+      if (editingAsset?.assetId === assetId && editingAsset.assetType === assetType) {
+        resetAssetForm();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Asset delete failed');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function renderAssetTable(
+    title: string,
+    assetType: AssetType,
+    items: Array<Record<string, unknown>>,
+    cols: Array<{ key: string; label: string }>
+  ) {
+    return (
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <h3 className="text-sm font-semibold text-slate-200 mb-3">{title}</h3>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-slate-400 border-b border-slate-800">
-                <th className="py-2 pr-3">Campaign Name</th>
-                <th className="py-2 pr-3">Type</th>
-                <th className="py-2 pr-3">Dates</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Owner</th>
-                <th className="py-2 pr-3">Budget</th>
-                <th className="py-2 pr-3">Target Audience</th>
-                <th className="py-2 pr-3">Metrics</th>
+                {cols.map((col) => (
+                  <th key={col.key} className="py-2 pr-3">{col.label}</th>
+                ))}
+                <th className="py-2 pr-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {!loading && campaigns.length === 0 && (
+              {items.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-slate-500">No campaigns yet.</td>
+                  <td colSpan={cols.length + 1} className="py-4 text-center text-slate-500">No items yet.</td>
                 </tr>
               )}
-              {loading && (
-                <tr>
-                  <td colSpan={8} className="py-6 text-center text-slate-500">Loading campaigns...</td>
-                </tr>
-              )}
-              {campaigns.map((campaign) => (
-                <tr key={campaign.id} className="border-b border-slate-800/60 text-slate-200">
-                  <td className="py-2 pr-3 font-medium">{campaign.campaign_name}</td>
-                  <td className="py-2 pr-3 uppercase text-xs">{campaign.type}</td>
-                  <td className="py-2 pr-3 text-xs">
-                    {campaign.start_date || '—'} to {campaign.end_date || '—'}
-                  </td>
-                  <td className="py-2 pr-3 capitalize">{campaign.status}</td>
-                  <td className="py-2 pr-3">{campaign.owner_name || 'Unassigned'}</td>
-                  <td className="py-2 pr-3">{campaign.budget ? `£${campaign.budget.toLocaleString()}` : '—'}</td>
-                  <td className="py-2 pr-3">{campaign.target_audience || '—'}</td>
-                  <td className="py-2 pr-3 text-xs text-slate-300">
-                    Leads: {campaign.leads_generated} | Open: {campaign.open_rate}% | Click: {campaign.click_rate}% | Conv: {campaign.conversion_rate}%
+              {items.map((item) => (
+                <tr key={`${assetType}-${valueAsNumber(item.id)}`} className="border-b border-slate-800/60 text-slate-300">
+                  {cols.map((col) => (
+                    <td key={`${assetType}-${valueAsNumber(item.id)}-${col.key}`} className="py-2 pr-3">
+                      {inlineEdit && inlineEdit.assetType === assetType && inlineEdit.assetId === valueAsNumber(item.id) ? (
+                        (() => {
+                          const rawValue = draftString(inlineEdit.draft, col.key);
+                          const missingRequired = isRequiredInlineField(assetType, col.key) && rawValue.trim().length === 0;
+                          const inputClass = `w-full bg-slate-800 border rounded px-2 py-1 text-xs text-slate-100 ${missingRequired ? 'border-rose-600' : 'border-slate-700'}`;
+                          if (isTextareaKey(col.key)) {
+                            return (
+                              <div>
+                                <textarea
+                                  value={rawValue}
+                                  onChange={(e) => updateInlineField(col.key, e.target.value)}
+                                  rows={2}
+                                  className={inputClass}
+                                />
+                                {missingRequired && <p className="mt-1 text-[11px] text-rose-300">This field is required.</p>}
+                              </div>
+                            );
+                          }
+                          return (
+                            <div>
+                              <input
+                                type={isDateKey(col.key) ? 'date' : isNumericKey(col.key) ? 'number' : 'text'}
+                                value={isDateKey(col.key) ? rawValue.slice(0, 10) : rawValue}
+                                onChange={(e) => updateInlineField(col.key, e.target.value)}
+                                className={inputClass}
+                              />
+                              {missingRequired && <p className="mt-1 text-[11px] text-rose-300">This field is required.</p>}
+                              {assetType === 'landing' && col.key === 'url_slug' && (
+                                <div className="mt-1 flex items-center justify-between gap-2">
+                                  <p className="text-[11px] text-slate-400">Slug auto-syncs from page name until you edit slug manually.</p>
+                                  {inlineEdit.slugManuallyEdited && (
+                                    <button
+                                      type="button"
+                                      onClick={resetInlineSlugToAuto}
+                                      className="text-[11px] text-blue-300 hover:text-blue-200 underline"
+                                    >
+                                      Reset to Auto
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()
+                      ) : (
+                        col.key === 'fields' && Array.isArray(item.fields)
+                          ? item.fields.map((field) => valueAsString(field)).join(', ') || '-'
+                          : valueAsString(item[col.key]) || '-'
+                      )}
+                    </td>
+                  ))}
+                  <td className="py-2 pr-3 text-right">
+                    <div className="inline-flex gap-2">
+                      {inlineEdit && inlineEdit.assetType === assetType && inlineEdit.assetId === valueAsNumber(item.id) ? (
+                        <>
+                          <button
+                            onClick={saveInlineEdit}
+                            disabled={saving || !!inlineValidationError}
+                            className="px-2 py-1 bg-emerald-700 hover:bg-emerald-600 disabled:bg-slate-700 text-white rounded"
+                          >
+                            Save Row
+                          </button>
+                          <button
+                            onClick={cancelInlineEdit}
+                            disabled={saving}
+                            className="px-2 py-1 bg-slate-700 hover:bg-slate-600 disabled:bg-slate-700 text-white rounded"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => startInlineEdit(assetType, item)}
+                            className="px-2 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded"
+                          >
+                            Inline Edit
+                          </button>
+                          <button
+                            onClick={() => applyAssetToForm(assetType, item)}
+                            className="px-2 py-1 bg-blue-700 hover:bg-blue-600 text-white rounded"
+                          >
+                            Form Edit
+                          </button>
+                          <button
+                            onClick={() => deleteAsset(assetType, valueAsNumber(item.id))}
+                            className="px-2 py-1 bg-rose-700 hover:bg-rose-600 text-white rounded"
+                          >
+                            Delete
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    {inlineEdit && inlineEdit.assetType === assetType && inlineEdit.assetId === valueAsNumber(item.id) && inlineValidationError && (
+                      <p className="mt-1 text-[11px] text-rose-300">{inlineValidationError}</p>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-100">Campaign Module</h1>
+        <p className="text-sm text-slate-400 mt-1">Create campaigns and fully manage campaign assets with edit and delete controls.</p>
+      </div>
+
+      {error && <div className="rounded-lg border border-rose-700 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">{error}</div>}
+
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <h2 className="text-sm font-semibold text-slate-200">Create Campaign</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+          <input value={campaignForm.campaign_name} onChange={(e) => setCampaignForm((p) => ({ ...p, campaign_name: e.target.value }))} placeholder="Campaign Name" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+          <input value={campaignForm.campaign_type} onChange={(e) => setCampaignForm((p) => ({ ...p, campaign_type: e.target.value }))} placeholder="Campaign Type" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+          <input value={campaignForm.stage} onChange={(e) => setCampaignForm((p) => ({ ...p, stage: e.target.value }))} placeholder="Stage" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+          <input value={campaignForm.owner_name} onChange={(e) => setCampaignForm((p) => ({ ...p, owner_name: e.target.value }))} placeholder="Owner" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+          <textarea value={campaignForm.description} onChange={(e) => setCampaignForm((p) => ({ ...p, description: e.target.value }))} rows={2} placeholder="Description" className="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+          <textarea value={campaignForm.objective} onChange={(e) => setCampaignForm((p) => ({ ...p, objective: e.target.value }))} rows={2} placeholder="Objective" className="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+          <input type="date" value={campaignForm.start_date} onChange={(e) => setCampaignForm((p) => ({ ...p, start_date: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+          <input type="date" value={campaignForm.end_date} onChange={(e) => setCampaignForm((p) => ({ ...p, end_date: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+        </div>
+        <div className="flex items-center gap-3">
+          <button onClick={createCampaign} disabled={saving} className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white text-sm rounded-lg">{saving ? 'Saving...' : 'Create Campaign'}</button>
+          <button onClick={loadCampaigns} className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm rounded-lg">Refresh Campaigns</button>
+        </div>
       </section>
+
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 className="text-sm font-semibold text-slate-200 mb-3">Campaigns</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-slate-400 border-b border-slate-800">
+                <th className="py-2 pr-3">Name</th>
+                <th className="py-2 pr-3">Type</th>
+                <th className="py-2 pr-3">Stage</th>
+                <th className="py-2 pr-3">Status</th>
+                <th className="py-2 pr-3">Owner</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!loading && campaigns.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-4 text-center text-slate-500">No campaigns found.</td>
+                </tr>
+              )}
+              {campaigns.map((campaign) => (
+                <tr
+                  key={campaign.id}
+                  onClick={() => setSelectedCampaignId(campaign.id)}
+                  className={`border-b border-slate-800/60 cursor-pointer ${selectedCampaignId === campaign.id ? 'bg-slate-800/40 text-slate-100' : 'text-slate-300'}`}
+                >
+                  <td className="py-2 pr-3">{campaign.campaign_name}</td>
+                  <td className="py-2 pr-3">{campaign.campaign_type || '-'}</td>
+                  <td className="py-2 pr-3">{campaign.stage || '-'}</td>
+                  <td className="py-2 pr-3">{campaign.status || '-'}</td>
+                  <td className="py-2 pr-3">{campaign.owner_name || '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <h2 className="text-sm font-semibold text-slate-200">{editingAsset ? `Edit ${editingAsset.assetType} Asset #${editingAsset.assetId}` : 'Create Asset'}</h2>
+        <p className="text-xs text-slate-400">Selected campaign: {selectedCampaign?.campaign_name ?? 'None'}</p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <select value={assetForm.assetType} onChange={(e) => setAssetForm((p) => ({ ...p, assetType: e.target.value as AssetType }))} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
+            <option value="email">email</option>
+            <option value="sms">sms</option>
+            <option value="social">social</option>
+            <option value="landing">landing</option>
+            <option value="form">form</option>
+            <option value="task">task</option>
+          </select>
+          <input value={assetForm.template_name} onChange={(e) => setAssetForm((p) => ({ ...p, template_name: e.target.value }))} placeholder="Template/Asset Name" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+
+          {assetForm.assetType === 'email' && (
+            <>
+              <input value={assetForm.subject} onChange={(e) => setAssetForm((p) => ({ ...p, subject: e.target.value }))} placeholder="Subject" className="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <textarea value={assetForm.body} onChange={(e) => setAssetForm((p) => ({ ...p, body: e.target.value }))} rows={3} placeholder="Email body" className="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+            </>
+          )}
+
+          {assetForm.assetType === 'sms' && (
+            <textarea value={assetForm.message} onChange={(e) => setAssetForm((p) => ({ ...p, message: e.target.value }))} rows={3} placeholder="SMS message" className="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+          )}
+
+          {assetForm.assetType === 'social' && (
+            <>
+              <input value={assetForm.post_title} onChange={(e) => setAssetForm((p) => ({ ...p, post_title: e.target.value }))} placeholder="Post title" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <input value={assetForm.platform} onChange={(e) => setAssetForm((p) => ({ ...p, platform: e.target.value }))} placeholder="Platform" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <textarea value={assetForm.post_content} onChange={(e) => setAssetForm((p) => ({ ...p, post_content: e.target.value }))} rows={3} placeholder="Post content" className="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+            </>
+          )}
+
+          {assetForm.assetType === 'landing' && (
+            <>
+              <input value={assetForm.page_name} onChange={(e) => setAssetForm((p) => ({ ...p, page_name: e.target.value }))} placeholder="Page name" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <input value={assetForm.url_slug} onChange={(e) => setAssetForm((p) => ({ ...p, url_slug: e.target.value }))} placeholder="URL slug" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <input value={assetForm.headline} onChange={(e) => setAssetForm((p) => ({ ...p, headline: e.target.value }))} placeholder="Headline" className="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+            </>
+          )}
+
+          {assetForm.assetType === 'form' && (
+            <>
+              <input value={assetForm.form_name} onChange={(e) => setAssetForm((p) => ({ ...p, form_name: e.target.value }))} placeholder="Form name" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <input value={assetForm.fields_csv} onChange={(e) => setAssetForm((p) => ({ ...p, fields_csv: e.target.value }))} placeholder="Fields comma separated" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+            </>
+          )}
+
+          {assetForm.assetType === 'task' && (
+            <>
+              <input value={assetForm.task_name} onChange={(e) => setAssetForm((p) => ({ ...p, task_name: e.target.value }))} placeholder="Task name" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <input value={assetForm.assigned_to} onChange={(e) => setAssetForm((p) => ({ ...p, assigned_to: e.target.value }))} placeholder="Assigned to" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <input type="date" value={assetForm.due_date} onChange={(e) => setAssetForm((p) => ({ ...p, due_date: e.target.value }))} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+              <input value={assetForm.status} onChange={(e) => setAssetForm((p) => ({ ...p, status: e.target.value }))} placeholder="Status" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100" />
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button onClick={saveAsset} disabled={saving || !selectedCampaignId} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 text-white text-sm rounded-lg">{saving ? 'Saving...' : editingAsset ? 'Update Asset' : 'Create Asset'}</button>
+          {editingAsset && (
+            <button onClick={resetAssetForm} className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm rounded-lg">Cancel Edit</button>
+          )}
+        </div>
+      </section>
+
+      {details && (
+        <section className="space-y-4">
+          {renderAssetTable('Email Templates', 'email', details.email_templates ?? [], [
+            { key: 'template_name', label: 'Template' },
+            { key: 'subject', label: 'Subject' },
+            { key: 'body', label: 'Body' },
+            { key: 'status', label: 'Status' },
+          ])}
+
+          {renderAssetTable('SMS Templates', 'sms', details.sms_templates ?? [], [
+            { key: 'template_name', label: 'Template' },
+            { key: 'message', label: 'Message' },
+            { key: 'status', label: 'Status' },
+          ])}
+
+          {renderAssetTable('Social Posts', 'social', details.social_posts ?? [], [
+            { key: 'post_title', label: 'Post' },
+            { key: 'platform', label: 'Platform' },
+            { key: 'post_content', label: 'Content' },
+            { key: 'status', label: 'Status' },
+          ])}
+
+          {renderAssetTable('Landing Pages', 'landing', details.landing_pages ?? [], [
+            { key: 'page_name', label: 'Page' },
+            { key: 'url_slug', label: 'Slug' },
+            { key: 'headline', label: 'Headline' },
+          ])}
+
+          {renderAssetTable('Forms', 'form', details.forms ?? [], [
+            { key: 'form_name', label: 'Form' },
+            { key: 'fields', label: 'Fields' },
+            { key: 'submissions', label: 'Submissions' },
+            { key: 'conversion_rate', label: 'Conversion %' },
+          ])}
+
+          {renderAssetTable('Tasks', 'task', details.tasks ?? [], [
+            { key: 'task_name', label: 'Task' },
+            { key: 'assigned_to', label: 'Assigned To' },
+            { key: 'due_date', label: 'Due Date' },
+            { key: 'status', label: 'Status' },
+          ])}
+        </section>
+      )}
     </div>
   );
 }

@@ -1,9 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Pool, type PoolClient } from 'pg';
-import { getDb } from '@/lib/db';
 import { translateSqliteToPostgres } from '@/lib/sql-dialect';
-
-type DbFlavor = 'sqlite' | 'postgres';
 
 type PgExecutor = Pick<Pool, 'query'>;
 
@@ -25,14 +22,6 @@ const txStorage = new AsyncLocalStorage<PoolClient>();
 
 function isNamedParams(params: SqlParams): params is Record<string, SqlParam> {
   return !Array.isArray(params) && typeof params === 'object' && params !== null;
-}
-
-function getDbFlavor(): DbFlavor {
-  const url = (process.env.DATABASE_URL ?? '').trim().toLowerCase();
-  if (url.startsWith('postgres://') || url.startsWith('postgresql://')) {
-    return 'postgres';
-  }
-  return 'sqlite';
 }
 
 function getPool(): Pool {
@@ -87,15 +76,10 @@ function toPgQuery(sql: string, params: SqlParams): { text: string; values: SqlP
 }
 
 export function isPostgresDb(): boolean {
-  return getDbFlavor() === 'postgres';
+  return true;
 }
 
 export async function queryAll<T = Record<string, unknown>>(sql: string, params: SqlParams = []): Promise<T[]> {
-  if (getDbFlavor() === 'sqlite') {
-    const stmt = getDb().prepare(sql);
-    return (isNamedParams(params) ? stmt.all(params) : stmt.all(...params)) as T[];
-  }
-
   const { text, values } = toPgQuery(sql, params);
   const res = await getPgExecutor().query(text, values);
   return res.rows as T[];
@@ -107,15 +91,6 @@ export async function queryOne<T = Record<string, unknown>>(sql: string, params:
 }
 
 export async function runStatement(sql: string, params: SqlParams = []): Promise<RunResult> {
-  if (getDbFlavor() === 'sqlite') {
-    const stmt = getDb().prepare(sql);
-    const result = isNamedParams(params) ? stmt.run(params) : stmt.run(...params);
-    return {
-      rowCount: result.changes,
-      lastInsertId: typeof result.lastInsertRowid === 'bigint' ? Number(result.lastInsertRowid) : result.lastInsertRowid,
-    };
-  }
-
   const { text, values } = toPgQuery(sql, params);
   const executor = getPgExecutor();
   const isInsert = /^\s*insert\s/i.test(text);
@@ -149,14 +124,6 @@ export async function runStatement(sql: string, params: SqlParams = []): Promise
 }
 
 export async function hasTable(tableName: string): Promise<boolean> {
-  if (getDbFlavor() === 'sqlite') {
-    const row = await queryOne<{ name?: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-      [tableName]
-    );
-    return !!row?.name;
-  }
-
   const row = await queryOne<{ table_name?: string }>(
     `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ?`,
     [tableName]
@@ -167,21 +134,8 @@ export async function hasTable(tableName: string): Promise<boolean> {
 
 // Run fn inside a database transaction. In Postgres, every db-client call made
 // within fn runs on the same dedicated connection (via AsyncLocalStorage) so the
-// transaction is honoured; in SQLite it uses the shared connection's BEGIN/COMMIT.
+// transaction is honoured.
 export async function withTransaction<T>(fn: () => Promise<T>): Promise<T> {
-  if (getDbFlavor() === 'sqlite') {
-    const db = getDb();
-    db.exec('BEGIN');
-    try {
-      const result = await fn();
-      db.exec('COMMIT');
-      return result;
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
-  }
-
   const client = await getPool().connect();
   try {
     return await txStorage.run(client, async () => {

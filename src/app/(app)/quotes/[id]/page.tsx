@@ -58,7 +58,7 @@ export default function QuoteDetailPage() {
     doc.text('VELYNXIA', 14, 20);
     doc.setFontSize(10);
     doc.setTextColor(100, 100, 100);
-    doc.text('splendidtechnology.co.uk', 14, 27);
+    doc.text('velynxia.com', 14, 27);
 
     // Quote info
     doc.setFontSize(14);

@@ -25,12 +25,11 @@ export async function GET(req: NextRequest) {
 
   let sql = `
     SELECT c.*,
-      COALESCE(SUM(CASE WHEN a.activity_type = 'connection_sent' THEN 1 ELSE 0 END), 0) as connections_sent,
-      COALESCE(SUM(CASE WHEN a.activity_type = 'accepted' THEN 1 ELSE 0 END), 0) as accepted_count,
-      COALESCE(SUM(CASE WHEN a.activity_type = 'replied' THEN 1 ELSE 0 END), 0) as replied_count,
-      COALESCE(SUM(CASE WHEN a.activity_type = 'meeting_booked' THEN 1 ELSE 0 END), 0) as meetings_booked
+      0 as connections_sent,
+      0 as accepted_count,
+      0 as replied_count,
+      0 as meetings_booked
     FROM campaigns c
-    LEFT JOIN activities a ON a.campaign_id = c.id
     WHERE 1=1
   `;
   const params: (string | number)[] = [];

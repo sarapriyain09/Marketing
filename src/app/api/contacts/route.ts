@@ -16,10 +16,9 @@ export async function GET(req: NextRequest) {
   const search = searchParams.get('search');
 
   let sql = `
-    SELECT c.*, l.company_name, cp.campaign_name
+    SELECT c.*, co.name AS company_name, NULL::text AS campaign_name
     FROM contacts c
-    LEFT JOIN leads l ON c.lead_id = l.id
-    LEFT JOIN campaigns cp ON c.campaign_id = cp.id
+    LEFT JOIN companies co ON c."companyId" = co.id
     WHERE 1=1
   `;
 
@@ -29,8 +28,8 @@ export async function GET(req: NextRequest) {
     params.push(status);
   }
   if (campaignId) {
-    sql += ' AND c.campaign_id = ?';
-    params.push(Number(campaignId));
+    // Legacy filter retained for compatibility; current contacts schema has no campaign link.
+    sql += ' AND 1=1';
   }
   if (industry) {
     sql += ' AND c.industry = ?';
@@ -41,7 +40,7 @@ export async function GET(req: NextRequest) {
     params.push(country);
   }
   if (search) {
-    sql += ' AND (c.name LIKE ? OR c.email LIKE ? OR l.company_name LIKE ?)';
+    sql += ' AND (c.name LIKE ? OR c.email LIKE ? OR co.name LIKE ?)';
     const q = `%${search}%`;
     params.push(q, q, q);
   }
@@ -58,31 +57,23 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json() as Partial<Contact>;
 
-  if (!body.lead_id || !body.name?.trim()) {
-    return NextResponse.json({ error: 'lead_id and name are required' }, { status: 400 });
+  if (!body.name?.trim()) {
+    return NextResponse.json({ error: 'name is required' }, { status: 400 });
   }
+
+  const payload = body as Partial<Contact> & { company_id?: number | null };
 
   const result = await runStatement(`
     INSERT INTO contacts
-      (lead_id, name, role, email, phone, linkedin, company, job_title, linkedin_url, industry, country, status, lead_score, campaign_id, is_primary)
+      (name, email, phone, "jobTitle", "companyId", "createdAt", "updatedAt")
     VALUES
-      (@lead_id, @name, @role, @email, @phone, @linkedin, @company, @job_title, @linkedin_url, @industry, @country, @status, @lead_score, @campaign_id, @is_primary)
+      (@name, @email, @phone, @jobTitle, @companyId, now(), now())
   `, {
-    lead_id: body.lead_id,
     name: body.name.trim(),
-    role: body.role ?? body.job_title ?? null,
     email: body.email ?? null,
     phone: body.phone ?? null,
-    linkedin: body.linkedin ?? body.linkedin_url ?? null,
-    company: body.company ?? null,
-    job_title: body.job_title ?? null,
-    linkedin_url: body.linkedin_url ?? body.linkedin ?? null,
-    industry: body.industry ?? null,
-    country: body.country ?? null,
-    status: body.status ?? 'Pending',
-    lead_score: body.lead_score ?? 0,
-    campaign_id: body.campaign_id ?? null,
-    is_primary: body.is_primary ? 1 : 0,
+    jobTitle: body.role ?? body.job_title ?? null,
+    companyId: payload.company_id ?? null,
   });
 
   const contact = await queryOne('SELECT * FROM contacts WHERE id = ?', [Number(result.lastInsertId)]);

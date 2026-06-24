@@ -43,8 +43,93 @@ const TASK_OPTIONS: Array<{ key: AiTask; label: string }> = [
   { key: 'pipeline_insights', label: 'Pipeline Insights' },
 ];
 
+function getPageHelp(pathname: string | null): { title: string; task: AiTask; prompt: string } {
+  if (!pathname) {
+    return {
+      title: 'General Marketing Help',
+      task: 'crm_qa',
+      prompt: 'What are the top 5 priority actions I should do today in marketing?',
+    };
+  }
+
+  if (pathname.startsWith('/marketing/campaigns') || pathname.startsWith('/campaigns')) {
+    return {
+      title: 'Campaigns Page Help',
+      task: 'crm_qa',
+      prompt: 'Review my campaigns and suggest what to pause, what to continue, and what to launch next.',
+    };
+  }
+
+  if (pathname.startsWith('/marketing/analytics')) {
+    return {
+      title: 'Analytics Page Help',
+      task: 'pipeline_insights',
+      prompt: 'Summarize key marketing performance trends and give a 7-day optimization plan.',
+    };
+  }
+
+  if (pathname.startsWith('/marketing/forms')) {
+    return {
+      title: 'Forms Page Help',
+      task: 'crm_qa',
+      prompt: 'Suggest improvements to form conversion and lead quality for this page.',
+    };
+  }
+
+  if (pathname.startsWith('/marketing/linkedin-campaigns')) {
+    return {
+      title: 'LinkedIn Campaign Help',
+      task: 'crm_qa',
+      prompt: 'Generate an action plan for LinkedIn campaign messaging, follow-ups, and meeting conversion.',
+    };
+  }
+
+  if (pathname.startsWith('/marketing/email-campaigns')) {
+    return {
+      title: 'Email Campaign Help',
+      task: 'crm_qa',
+      prompt: 'Suggest subject-line and message improvements to increase open and reply rates.',
+    };
+  }
+
+  if (pathname.startsWith('/marketing/sms-campaigns')) {
+    return {
+      title: 'SMS Campaign Help',
+      task: 'crm_qa',
+      prompt: 'Suggest concise SMS improvements for response and meeting booking rates.',
+    };
+  }
+
+  if (pathname.startsWith('/leads') || pathname.startsWith('/pipeline')) {
+    return {
+      title: 'Leads and Pipeline Help',
+      task: 'pipeline_insights',
+      prompt: 'Prioritize the leads I should act on this week and explain why.',
+    };
+  }
+
+  if (pathname.startsWith('/tasks')) {
+    return {
+      title: 'Tasks Page Help',
+      task: 'crm_qa',
+      prompt: 'Help me prioritize today\'s tasks by expected business impact.',
+    };
+  }
+
+  return {
+    title: 'Page Help',
+    task: 'crm_qa',
+    prompt: 'What should I do on this page right now to improve marketing outcomes?',
+  };
+}
+
 export default function AiAssistantPopup() {
   const pathname = usePathname();
+  const pageHelp = useMemo(() => getPageHelp(pathname), [pathname]);
+  const actionsSupported = useMemo(
+    () => Boolean(pathname?.startsWith('/prospects') || pathname?.startsWith('/pipeline') || pathname?.startsWith('/tasks') || pathname?.startsWith('/leads')),
+    [pathname]
+  );
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<PopupMode>('assistant');
   const [task, setTask] = useState<AiTask>('crm_qa');
@@ -82,6 +167,13 @@ export default function AiAssistantPopup() {
   const requiresLead = task === 'lead_summary' || task === 'follow_up_email';
   const effectiveLeadId = leadFromPath || leadId;
 
+  function applyPageHelp() {
+    setTask(pageHelp.task);
+    setPrompt(pageHelp.prompt);
+    setError('');
+    setResult('');
+  }
+
   useEffect(() => {
     if (task === 'lead_summary') {
       setPrompt('Create a concise call prep summary and best next actions.');
@@ -105,6 +197,18 @@ export default function AiAssistantPopup() {
       .catch(() => setLeads([]))
       .finally(() => setLoadingLeads(false));
   }, [open, requiresLead, leadFromPath, leads.length, loadingLeads]);
+
+  useEffect(() => {
+    if (!open) return;
+    applyPageHelp();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pathname]);
+
+  useEffect(() => {
+    if (mode === 'actions' && !actionsSupported) {
+      setMode('assistant');
+    }
+  }, [mode, actionsSupported]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -396,6 +500,17 @@ export default function AiAssistantPopup() {
 
             {mode === 'assistant' ? (
               <>
+            <div className="rounded-lg border border-blue-800 bg-blue-950/30 p-3">
+              <div className="text-[11px] text-blue-300 font-semibold">{pageHelp.title}</div>
+              <div className="text-[11px] text-slate-300 mt-1">Use a page-specific prompt tailored to where you are.</div>
+              <button
+                onClick={applyPageHelp}
+                className="mt-2 px-2.5 py-1.5 text-[11px] rounded bg-blue-700 hover:bg-blue-600 text-white"
+              >
+                Use Page Helper
+              </button>
+            </div>
+
             <div className="flex flex-wrap gap-2">
               <button onClick={() => { setTask('crm_qa'); setPrompt('Which leads should I follow up with today, and why?'); }} className="text-[11px] px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:text-white">Today follow-ups</button>
               <button onClick={() => { setTask('pipeline_insights'); setPrompt('Focus on stalled deals and forecast risk for this month.'); }} className="text-[11px] px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:text-white">Pipeline risks</button>
@@ -461,6 +576,11 @@ export default function AiAssistantPopup() {
               </>
             ) : (
               <>
+                {!actionsSupported && (
+                  <div className="rounded-lg border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-300">
+                    Actions are currently available on Leads, Prospects, Pipeline, and Tasks pages.
+                  </div>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <label className="block">
                     <span className="text-xs text-slate-400">Page</span>

@@ -56,7 +56,7 @@ async function tryUrl(url: string): Promise<{ ok: boolean; html?: string }> {
       signal: controller.signal,
       headers: {
         'User-Agent':
-          'Mozilla/5.0 (compatible; SplendidLeadsBot/1.0; +https://splendidtechnology.co.uk)',
+          'Mozilla/5.0 (compatible; SplendidLeadsBot/1.0; +https://velynxia.com)',
       },
       redirect: 'follow',
     });

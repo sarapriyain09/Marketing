@@ -13,7 +13,7 @@ function getDemoBaseUrl(req: NextRequest): string {
   const hostOnly = (effectiveHost || '').split(':')[0];
   const hostLooksLocal = /(^localhost$)|(^127\.0\.0\.1$)|(^\[::1\]$)/i.test(hostOnly);
 
-  if (hostLooksLocal) return 'https://democrm.splendidtechnology.co.uk';
+  if (hostLooksLocal) return 'https://democrm.velynxia.com';
   return `${effectiveProto}://${effectiveHost}`;
 }
 

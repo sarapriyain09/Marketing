@@ -146,7 +146,7 @@ SMTP_SECURE=false
 SMTP_USER=you@example.com
 SMTP_PASS=app_or_provider_password
 SMTP_FROM_NAME=Splendid Technology
-SMTP_REPLY_TO=info@splendidtechnology.co.uk
+SMTP_REPLY_TO=info@velynxia.com
 ```
 
 ### SMS (Twilio)
@@ -177,7 +177,7 @@ CRM_DB_FILE=splendid-crm-demo.db
 
 ```bash
 AUTOMATION_API_KEY=bf44375f865043bd836de6afbf0b63455a0e17ad29194384b3be0591422189c2
-MORNING_BRIEF_TO=info@splendidtechnology.co.uk
+MORNING_BRIEF_TO=info@velynxia.com
 ```
 
 ## Data Model Notes

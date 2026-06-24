@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE="${1:-https://democrm.splendidtechnology.co.uk}"
+BASE="${1:-https://democrm.velynxia.com}"
 EMAIL="${2:-demo.checker@example.com}"
 PASS="${3:-DemoPass2026!}"
 

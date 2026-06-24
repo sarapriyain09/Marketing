@@ -7,7 +7,7 @@ Date: 2026-06-18
 - Device: Splendid-R1 (Raspberry Pi 5)
 - App path: /home/sarapriyain/Projects/Marketing
 - PM2 app: marketing
-- Public domain: marketing.splendidtechnology.co.uk
+- Public domain: marketing.velynxia.com
 - Tunnel process: splendid-crm-tunnel (PM2-managed cloudflared)
 
 ## Standard Update Process
@@ -42,7 +42,7 @@ This run file will:
 ```bash
 ssh sarapriyain@192.168.0.64 "pm2 describe marketing"
 ssh sarapriyain@192.168.0.64 "curl -I -s http://127.0.0.1:3010/login | head -n 5"
-curl -I -s https://marketing.splendidtechnology.co.uk/login | head -n 5
+curl -I -s https://marketing.velynxia.com/login | head -n 5
 ```
 
 ## Troubleshooting

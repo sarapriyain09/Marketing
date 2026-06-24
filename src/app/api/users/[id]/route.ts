@@ -26,9 +26,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const { id } = await params;
 
   // Prevent deleting the last admin
-  const admins = await queryAll(`SELECT id FROM users WHERE role = 'admin'`) as { id: number }[];
+  const admins = await queryAll(`SELECT id FROM users WHERE role = 'ADMIN'`) as { id: number }[];
   const target = await queryOne(`SELECT role FROM users WHERE id = ?`, [id]) as { role: string } | undefined;
-  if (target?.role === 'admin' && admins.length <= 1) {
+  if ((target?.role || '').toUpperCase() === 'ADMIN' && admins.length <= 1) {
     return NextResponse.json({ error: 'Cannot remove the last admin.' }, { status: 400 });
   }
 

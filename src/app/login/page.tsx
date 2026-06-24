@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 export default function LoginPage() {
   const router = useRouter();
   const host = typeof window === 'undefined' ? '' : window.location.hostname.toLowerCase();
-  const isDemoHost = host === 'democrm.splendidtechnology.co.uk';
+  const isDemoHost = host === 'democrm.velynxia.com';
   const isDemoEnv = process.env.NEXT_PUBLIC_DEMO_MODE === '1' || process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
   const isDemoMode = isDemoHost || isDemoEnv;
   const activation = typeof window === 'undefined'
@@ -79,13 +79,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100">
-      <div className="w-full max-w-sm">
-        {/* Logo */}
+    <div className="min-h-screen flex items-center justify-center bg-slate-300/70 px-6 py-10">
+      <div className="w-full max-w-[460px] origin-center scale-[0.75]">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white font-bold text-xl mb-4">ST</div>
-          <h1 className="text-2xl font-bold text-slate-900">Velynxia Marketing</h1>
-          <p className="text-sm text-slate-600 mt-1">{isDemoMode ? 'Demo Access' : 'Velynxia Marketing - Internal System'}</p>
+          <svg viewBox="0 0 760 320" className="mx-auto w-full max-w-[360px]" aria-hidden="true">
+            <path d="M220 40 L380 220 L540 40 L490 40 L380 160 L270 40 Z" fill="#16c6d4" />
+            <path d="M260 40 L380 175 L500 40 L460 40 L380 120 L300 40 Z" fill="#0b4698" />
+            <text x="380" y="252" textAnchor="middle" fill="#0b4698" fontSize="86" fontWeight="800" letterSpacing="2">VELYNXIA</text>
+            <text x="380" y="295" textAnchor="middle" fill="#0b4698" fontSize="33" fontWeight="500">Grow Faster. Sell Smarter.</text>
+          </svg>
+          <p className="text-lg text-slate-600 mt-3">Velynxia Marketing · {isDemoMode ? 'Demo Access' : 'Velynxia Marketing - Internal System'}</p>
         </div>
 
         {showPostRegistrationPanel && (
@@ -175,7 +178,7 @@ export default function LoginPage() {
         )}
 
         {!showSignup && !showPostRegistrationPanel && (
-        <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-2xl p-8 space-y-5 shadow-sm">
+        <form onSubmit={handleSubmit} className="bg-white border border-slate-300 rounded-3xl p-9 space-y-5 shadow-sm">
           {isDemoMode && activation === '1' && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-3 text-sm text-emerald-700">
               Email verified. You can now sign in.
@@ -195,30 +198,30 @@ export default function LoginPage() {
             <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">{error}</div>
           )}
           <div>
-            <label className="block text-xs text-slate-600 mb-1.5 font-medium">Email address</label>
+            <label className="block text-lg font-semibold text-slate-600 mb-1.5">Email address</label>
             <input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
-              placeholder="you@splendidtechnology.co.uk"
-              className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              placeholder="you@velynxia.com"
+              className="w-full bg-white border border-slate-300 rounded-2xl px-4 py-3.5 text-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500"
             />
           </div>
           <div>
-            <label className="block text-xs text-slate-600 mb-1.5 font-medium">Password</label>
+            <label className="block text-lg font-semibold text-slate-600 mb-1.5">Password</label>
             <input
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
               placeholder="••••••••"
-              className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full bg-white border border-slate-300 rounded-2xl px-4 py-3.5 text-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500"
             />
             <div className="mt-2 text-right">
               <a
-                href="mailto:info@splendidtechnology.co.uk?subject=CRM%20Password%20Reset"
-                className="text-xs text-blue-600 hover:text-blue-500 underline underline-offset-2"
+                href="mailto:info@velynxia.com?subject=CRM%20Password%20Reset"
+                className="text-sm text-blue-600 hover:text-blue-500 underline underline-offset-2"
               >
                 Forgot password?
               </a>
@@ -227,7 +230,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-300 disabled:text-slate-500 text-white font-semibold rounded-lg text-sm transition-colors"
+            className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-semibold rounded-2xl text-3xl transition-colors"
           >
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
@@ -248,8 +251,8 @@ export default function LoginPage() {
         </form>
         )}
 
-        <p className="text-center text-xs text-slate-500 mt-4">
-          Internal use only · Velynxia Marketing
+        <p className="text-center text-xl text-slate-500 mt-8">
+          Internal use only - Velynxia
         </p>
       </div>
     </div>

@@ -5,7 +5,7 @@ type HiringSignal = 'design_engineer' | 'mechanical_engineer' | 'new_product_pos
 type GrowthSignal = 'new_factory' | 'new_product' | 'contract_win' | 'expansion' | 'none';
 
 const SKIP_EMAIL = /\.(png|jpg|jpeg|gif|svg|webp|ico|css|js|woff|ttf)|@example|@sentry|@schema|noreply|no-reply|wordpress|woocommerce/i;
-const BOT_UA = 'Mozilla/5.0 (compatible; SplendidCRMBot/1.0; +https://splendidtechnology.co.uk)';
+const BOT_UA = 'Mozilla/5.0 (compatible; SplendidCRMBot/1.0; +https://velynxia.com)';
 
 async function fetchPage(url: string): Promise<string> {
   const controller = new AbortController();

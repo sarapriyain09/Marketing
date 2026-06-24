@@ -45,11 +45,15 @@ export async function POST(req: NextRequest) {
   let createdUser = 0;
   if (!existing) {
     const hash = await bcrypt.hash(password, 12);
-    await runStatement('INSERT INTO users (name, email, password, role, demo_verified, demo_verify_token, demo_verify_expires) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+    const uuid = crypto.randomUUID();
+    const legacyId = `usr_${uuid.replace(/-/g, '').slice(0, 24)}`;
+    await runStatement('INSERT INTO users (id_text_legacy, uuid, name, email, "passwordHash", role, demo_verified, demo_verify_token, demo_verify_expires, "createdAt", "updatedAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now())', [
+      legacyId,
+      uuid,
       name,
       email,
       hash,
-      'user',
+      'USER',
       0,
       token,
       expiry,
@@ -83,7 +87,7 @@ export async function POST(req: NextRequest) {
   const preferredDemoBase = process.env.DEMO_PUBLIC_BASE_URL?.trim();
   const nextAuthBase = process.env.NEXTAUTH_URL?.trim();
   const hostLooksLocal = /(^localhost$)|(^127\.0\.0\.1$)|(^\[::1\]$)/i.test((effectiveHost || '').split(':')[0]);
-  const appBase = preferredDemoBase || (hostLooksLocal ? 'https://democrm.splendidtechnology.co.uk' : derivedBase) || nextAuthBase || req.nextUrl.origin;
+  const appBase = preferredDemoBase || (hostLooksLocal ? 'https://democrm.velynxia.com' : derivedBase) || nextAuthBase || req.nextUrl.origin;
   const activateUrl = `${appBase}/api/demo/activate?token=${token}`;
 
   if (verificationSent) {

@@ -58,7 +58,7 @@ export async function analyseWebsite(url?: string | null): Promise<WebsiteAnalys
       signal: controller.signal,
       headers: {
         'User-Agent':
-          'Mozilla/5.0 (compatible; SplendidProspectBot/1.0; +https://splendidtechnology.co.uk)',
+          'Mozilla/5.0 (compatible; SplendidProspectBot/1.0; +https://velynxia.com)',
       },
       redirect: 'follow',
     });

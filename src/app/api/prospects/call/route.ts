@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
 
   // TwiML webhook URL — Twilio hits this when the caller answers to connect to prospect
   // Must be publicly reachable — use TWILIO_WEBHOOK_BASE_URL (public domain), not NEXTAUTH_URL (may be LAN IP)
-  const baseUrl = TWILIO_WEBHOOK_BASE_URL ?? NEXTAUTH_URL ?? 'https://crm.splendidtechnology.co.uk';
+  const baseUrl = TWILIO_WEBHOOK_BASE_URL ?? NEXTAUTH_URL ?? 'https://crm.velynxia.com';
   const twimlUrl = `${baseUrl}/api/prospects/call/twiml?to=${encodeURIComponent(prospectNumber)}&leadId=${body.leadId}`;
 
   try {

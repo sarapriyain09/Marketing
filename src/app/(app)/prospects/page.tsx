@@ -4,6 +4,22 @@ import Link from 'next/link';
 import type { Lead } from '@/lib/types';
 import { LEAD_VERTICALS } from '@/lib/types';
 
+type LinkedInAssistFields = {
+  decision_maker_role?: string | null;
+  contact_name?: string | null;
+  linkedin_profile_url?: string | null;
+  linkedin_search_url?: string | null;
+  connection_message?: string | null;
+  follow_up_message?: string | null;
+};
+
+type LinkedInAssistResponse = {
+  answer?: string;
+  fields?: LinkedInAssistFields;
+  usedWebSearch?: boolean;
+  error?: string;
+};
+
 const VERTICAL_COLORS: Record<string, string> = {
   crm:          'border-b-2 border-amber-400 text-amber-400',
   ai_automation:'border-b-2 border-fuchsia-400 text-fuchsia-400',
@@ -25,9 +41,9 @@ function buildSMS(prospect: Lead): string {
   const reasons = (prospect.notes ?? '').split(' · ').filter(Boolean);
   const hasNoWebsite = reasons.some(r => r.toLowerCase().includes('no website'));
   if (hasNoWebsite) {
-    return `Hi, I'm from Velynxia. We build professional websites from £50. Can we book a quick chat? splendidtechnology.co.uk`;
+    return `Hi, I'm from Velynxia. We build professional websites from £50. Can we book a quick chat? velynxia.com`;
   }
-  return `Hi, I spotted issues with your website costing you customers. Can we book an appointment to fix them? Velynxia - splendidtechnology.co.uk`;
+  return `Hi, I spotted issues with your website costing you customers. Can we book an appointment to fix them? Velynxia - velynxia.com`;
 }
 
 // ─── SMS compose modal ───────────────────────────────────────────────────────
@@ -166,8 +182,8 @@ Founder & Business Development Lead
 Velynxia Engineering Services
 
 📞 Mobile: 07723 144910
-📧 raja@splendidtechnology.co.uk
-🌐 www.splendidtechnology.co.uk
+📧 raja@velynxia.com
+🌐 www.velynxia.com
 
 CAD Design | FEA Analysis | CFD | Drafting | Reverse Engineering`;
     return { subject, message };
@@ -199,8 +215,8 @@ Founder & Business Development Lead
 Velynxia
 
 📞 Mobile: 07723 144910
-📧 raja@splendidtechnology.co.uk
-🌐 www.splendidtechnology.co.uk
+📧 raja@velynxia.com
+🌐 www.velynxia.com
 
 Websites | Hosting | Business Email | CRM Solutions | Business Process Automation`;
     return { subject, message };
@@ -233,8 +249,8 @@ Founder & Business Development Lead
 Velynxia
 
 📞 Mobile: 07723 144910
-📧 raja@splendidtechnology.co.uk
-🌐 www.splendidtechnology.co.uk
+📧 raja@velynxia.com
+🌐 www.velynxia.com
 
 Websites | Hosting | Business Email | CRM Solutions | Business Process Automation`;
     return { subject, message };
@@ -252,8 +268,8 @@ Websites | Hosting | Business Email | CRM Solutions | Business Process Automatio
   const subject = `Your website – quick note from Velynxia`;
   const hasNoWebsite = reasons.some(r => r.toLowerCase().includes('no website'));
   const message = hasNoWebsite
-    ? `Hi ${name},\n\nI noticed your business doesn't currently have a website. In today's market, most customers search online before making a call — so not having a website means missing out on new enquiries every day.\n\nAt Velynxia, we build professional, mobile-friendly websites starting from just £499. We'd love to help get you online.\n\nWould you be open to a free 15-minute chat this week?\n\nKind regards,\n\nRaja Saravanan\nFounder & Business Development Lead\n\nVelynxia\n\n📞 Mobile: 07723 144910\n📧 raja@splendidtechnology.co.uk\n🌐 www.splendidtechnology.co.uk\n\nWebsites | Hosting | Business Email | CRM Solutions | Business Process Automation`
-    : `Hi ${name},\n\nI came across your website and noticed a few things that could be holding your business back online:\n\n${issueLines || '  • Several improvements available'}\n\nAt Velynxia, we help businesses like yours fix these issues quickly and affordably — with no jargon.\n\nWould you be open to a free 15-minute call this week to see if we can help?\n\nKind regards,\n\nRaja Saravanan\nFounder & Business Development Lead\n\nVelynxia\n\n📞 Mobile: 07723 144910\n📧 raja@splendidtechnology.co.uk\n🌐 www.splendidtechnology.co.uk\n\nWebsites | Hosting | Business Email | CRM Solutions | Business Process Automation`;
+    ? `Hi ${name},\n\nI noticed your business doesn't currently have a website. In today's market, most customers search online before making a call — so not having a website means missing out on new enquiries every day.\n\nAt Velynxia, we build professional, mobile-friendly websites starting from just £499. We'd love to help get you online.\n\nWould you be open to a free 15-minute chat this week?\n\nKind regards,\n\nRaja Saravanan\nFounder & Business Development Lead\n\nVelynxia\n\n📞 Mobile: 07723 144910\n📧 raja@velynxia.com\n🌐 www.velynxia.com\n\nWebsites | Hosting | Business Email | CRM Solutions | Business Process Automation`
+    : `Hi ${name},\n\nI came across your website and noticed a few things that could be holding your business back online:\n\n${issueLines || '  • Several improvements available'}\n\nAt Velynxia, we help businesses like yours fix these issues quickly and affordably — with no jargon.\n\nWould you be open to a free 15-minute call this week to see if we can help?\n\nKind regards,\n\nRaja Saravanan\nFounder & Business Development Lead\n\nVelynxia\n\n📞 Mobile: 07723 144910\n📧 raja@velynxia.com\n🌐 www.velynxia.com\n\nWebsites | Hosting | Business Email | CRM Solutions | Business Process Automation`;
   return { subject, message };
 }
 
@@ -380,7 +396,7 @@ function EmailPanel({ prospect, onClose, onSent }: {
           {error && <p className="text-xs text-red-400">{error}</p>}
         </div>
         <div className="px-6 py-4 border-t border-slate-800 flex items-center justify-between">
-          <p className="text-xs text-slate-600">Replies go to info@splendidtechnology.co.uk</p>
+          <p className="text-xs text-slate-600">Replies go to info@velynxia.com</p>
           <div className="flex gap-3">
             <button onClick={onClose} className="px-4 py-2 text-sm text-slate-400 hover:text-slate-200 transition-colors">Cancel</button>
             {sent ? (
@@ -398,6 +414,138 @@ function EmailPanel({ prospect, onClose, onSent }: {
   );
 }
 
+function LinkedInAssistPanel({ prospect, onClose }: { prospect: Lead; onClose: () => void }) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [fields, setFields] = useState<LinkedInAssistFields>({});
+  const [usedWebSearch, setUsedWebSearch] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function run() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch('/api/ai/linkedin-prospect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ leadId: prospect.id }),
+        });
+        const data = (await res.json().catch(() => ({}))) as LinkedInAssistResponse;
+        if (!res.ok) {
+          throw new Error(data.error ?? 'AI LinkedIn assist failed.');
+        }
+        if (!cancelled) {
+          setAnswer(data.answer ?? 'No summary returned.');
+          setFields(data.fields ?? {});
+          setUsedWebSearch(Boolean(data.usedWebSearch));
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : 'AI LinkedIn assist failed.');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [prospect.id]);
+
+  async function copy(text: string | null | undefined) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Ignore clipboard errors.
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl shadow-2xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+          <div>
+            <h2 className="text-base font-bold text-slate-100">AI LinkedIn Contact + Message</h2>
+            <p className="text-xs text-slate-500">{prospect.company_name}</p>
+          </div>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-300 text-xl leading-none">✕</button>
+        </div>
+
+        <div className="px-6 py-5 space-y-4 max-h-[70vh] overflow-auto">
+          {loading && <p className="text-sm text-slate-400">Generating LinkedIn contact suggestion...</p>}
+          {error && <p className="text-sm text-red-400">{error}</p>}
+
+          {!loading && !error && (
+            <>
+              <div className="text-xs text-slate-500">
+                Source: {usedWebSearch ? 'AI with web research' : 'AI without live web research'}
+              </div>
+
+              <div className="bg-slate-800 border border-slate-700 rounded-lg p-3">
+                <h3 className="text-xs font-semibold text-slate-300 mb-2">Recommendation Summary</h3>
+                <p className="text-sm text-slate-200 whitespace-pre-wrap">{answer || 'No summary available.'}</p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="bg-slate-800 border border-slate-700 rounded-lg p-3">
+                  <div className="text-xs text-slate-500">Decision-maker role</div>
+                  <div className="text-sm text-slate-200 mt-1">{fields.decision_maker_role ?? 'Not found'}</div>
+                </div>
+                <div className="bg-slate-800 border border-slate-700 rounded-lg p-3">
+                  <div className="text-xs text-slate-500">Suggested contact name</div>
+                  <div className="text-sm text-slate-200 mt-1">{fields.contact_name ?? 'Not found'}</div>
+                </div>
+              </div>
+
+              <div className="bg-slate-800 border border-slate-700 rounded-lg p-3 space-y-2">
+                <div className="text-xs text-slate-500">LinkedIn links</div>
+                {fields.linkedin_profile_url ? (
+                  <a href={fields.linkedin_profile_url} target="_blank" rel="noreferrer" className="text-sm text-blue-400 hover:text-blue-300 block break-all">
+                    Profile: {fields.linkedin_profile_url}
+                  </a>
+                ) : (
+                  <div className="text-sm text-slate-500">Profile URL not found.</div>
+                )}
+                {fields.linkedin_search_url ? (
+                  <a href={fields.linkedin_search_url} target="_blank" rel="noreferrer" className="text-sm text-blue-400 hover:text-blue-300 block break-all">
+                    Search URL: {fields.linkedin_search_url}
+                  </a>
+                ) : null}
+              </div>
+
+              <div className="bg-slate-800 border border-slate-700 rounded-lg p-3">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="text-xs text-slate-500">Connection message</div>
+                  <button onClick={() => copy(fields.connection_message)} className="text-xs px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200">Copy</button>
+                </div>
+                <p className="text-sm text-slate-200 whitespace-pre-wrap">{fields.connection_message ?? 'No connection message generated.'}</p>
+              </div>
+
+              <div className="bg-slate-800 border border-slate-700 rounded-lg p-3">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="text-xs text-slate-500">Follow-up message</div>
+                  <button onClick={() => copy(fields.follow_up_message)} className="text-xs px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200">Copy</button>
+                </div>
+                <p className="text-sm text-slate-200 whitespace-pre-wrap">{fields.follow_up_message ?? 'No follow-up message generated.'}</p>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="px-6 py-4 border-t border-slate-800 flex justify-end">
+          <button onClick={onClose} className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm rounded-lg">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main page ───────────────────────────────────────────────────────────────
 export default function ProspectsPage() {
   const [prospects,       setProspects]       = useState<Lead[]>([]);
@@ -407,6 +555,7 @@ export default function ProspectsPage() {
   const [markingId,       setMarkingId]       = useState<number | null>(null);
   const [emailTarget,     setEmailTarget]     = useState<Lead | null>(null);
   const [smsTarget,       setSmsTarget]       = useState<Lead | null>(null);
+  const [linkedinTarget,  setLinkedinTarget]  = useState<Lead | null>(null);
   const [filterContacted, setFilterContacted] = useState<'all' | 'contacted' | 'not_contacted'>('all');
   const [vertical,        setVertical]        = useState<string>('all');
   const [createdBy,       setCreatedBy]       = useState('');
@@ -554,6 +703,9 @@ export default function ProspectsPage() {
       )}
       {smsTarget && (
         <SmsPanel prospect={smsTarget} onClose={() => setSmsTarget(null)} onSent={fetchProspects} />
+      )}
+      {linkedinTarget && (
+        <LinkedInAssistPanel prospect={linkedinTarget} onClose={() => setLinkedinTarget(null)} />
       )}
 
       {/* Call error toast */}
@@ -812,6 +964,10 @@ export default function ProspectsPage() {
                         <button onClick={() => convertToLead(p.id)} disabled={convertingId === p.id}
                           className="text-xs px-3 py-1.5 bg-emerald-800 hover:bg-emerald-700 disabled:bg-slate-700 disabled:text-slate-500 text-emerald-100 rounded-lg font-medium transition-colors whitespace-nowrap">
                           {convertingId === p.id ? 'Converting…' : '→ Convert to Lead'}
+                        </button>
+                        <button onClick={() => setLinkedinTarget(p)}
+                          className="text-xs px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 text-white rounded-lg font-medium transition-colors whitespace-nowrap">
+                          in AI LinkedIn
                         </button>
                         <Link href={`/leads/${p.id}`} className="text-[10px] text-slate-500 hover:text-slate-300 transition-colors">
                           View details →
