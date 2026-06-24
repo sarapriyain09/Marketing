@@ -7,14 +7,11 @@ const NAV = [
   { href: '/marketing/dashboard',          icon: 'M', label: 'Dashboard'          },
   { href: '/marketing/campaigns',          icon: 'C', label: 'Campaigns'          },
   { href: '/marketing/linkedin-campaigns', icon: 'LI', label: 'LinkedIn Campaigns' },
+  { href: '/marketing/social-campaigns',   icon: 'SM', label: 'Social Campaigns' },
+  { href: '/marketing/youtube-campaigns',  icon: 'YT', label: 'YouTube Campaigns' },
   { href: '/marketing/email-campaigns',    icon: 'E', label: 'Email Campaigns'    },
   { href: '/marketing/sms-campaigns',      icon: 'S', label: 'SMS Campaigns'      },
-  { href: '/marketing/segments',           icon: 'SG', label: 'Segments'           },
-  { href: '/marketing/forms',              icon: 'F', label: 'Forms'              },
-  { href: '/marketing/landing-pages',      icon: 'LP', label: 'Landing Pages'      },
-  { href: '/marketing/newsletters',        icon: 'N', label: 'Newsletters'        },
-  { href: '/marketing/automations',        icon: 'A', label: 'Automations'        },
-  { href: '/marketing/analytics',          icon: 'AN', label: 'Analytics'          },
+  { href: '/marketing/tasks',              icon: 'T', label: 'Tasks'              },
 ];
 
 export default function Sidebar() {

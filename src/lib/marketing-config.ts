@@ -2,14 +2,11 @@ export const MARKETING_MENU = [
   { href: '/marketing/dashboard', label: 'Dashboard' },
   { href: '/marketing/campaigns', label: 'Campaigns' },
   { href: '/marketing/linkedin-campaigns', label: 'LinkedIn Campaigns' },
+  { href: '/marketing/social-campaigns', label: 'Social Campaigns' },
+  { href: '/marketing/youtube-campaigns', label: 'YouTube Campaigns' },
   { href: '/marketing/email-campaigns', label: 'Email Campaigns' },
   { href: '/marketing/sms-campaigns', label: 'SMS Campaigns' },
-  { href: '/marketing/segments', label: 'Segments' },
-  { href: '/marketing/forms', label: 'Forms' },
-  { href: '/marketing/landing-pages', label: 'Landing Pages' },
-  { href: '/marketing/newsletters', label: 'Newsletters' },
-  { href: '/marketing/automations', label: 'Automations' },
-  { href: '/marketing/analytics', label: 'Analytics' },
+  { href: '/marketing/tasks', label: 'Tasks' },
 ] as const;
 
 export const CAMPAIGN_TYPES = ['linkedin', 'email', 'sms', 'multi-channel'] as const;

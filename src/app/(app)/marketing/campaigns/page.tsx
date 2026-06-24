@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 type Campaign = {
   id: number;
@@ -168,6 +169,8 @@ function isRequiredInlineField(assetType: AssetType, key: string): boolean {
 }
 
 export default function MarketingCampaignsPage() {
+  const searchParams = useSearchParams();
+  const campaignIdFromQuery = Number(searchParams.get('campaignId') || '');
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [details, setDetails] = useState<CampaignDetails | null>(null);
   const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
@@ -178,6 +181,13 @@ export default function MarketingCampaignsPage() {
   const [assetForm, setAssetForm] = useState(DEFAULT_ASSET_FORM);
   const [editingAsset, setEditingAsset] = useState<EditingAsset>(null);
   const [inlineEdit, setInlineEdit] = useState<InlineEditState>(null);
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [aiForm, setAiForm] = useState({
+    goal: 'Generate qualified demo requests',
+    audience: 'B2B decision makers',
+    duration: '30',
+    budget: '5000',
+  });
 
   const selectedCampaign = useMemo(
     () => campaigns.find((campaign) => campaign.id === selectedCampaignId) ?? null,
@@ -198,7 +208,9 @@ export default function MarketingCampaignsPage() {
       const rows = (await res.json()) as Campaign[];
       const next = Array.isArray(rows) ? rows : [];
       setCampaigns(next);
-      if (!selectedCampaignId && next.length > 0) {
+      if (Number.isFinite(campaignIdFromQuery) && campaignIdFromQuery > 0 && next.some((campaign) => campaign.id === campaignIdFromQuery)) {
+        setSelectedCampaignId(campaignIdFromQuery);
+      } else if (!selectedCampaignId && next.length > 0) {
         setSelectedCampaignId(next[0].id);
       }
     } catch (err) {
@@ -223,7 +235,7 @@ export default function MarketingCampaignsPage() {
 
   useEffect(() => {
     loadCampaigns();
-  }, []);
+  }, [campaignIdFromQuery]);
 
   useEffect(() => {
     if (selectedCampaignId) {
@@ -559,6 +571,108 @@ export default function MarketingCampaignsPage() {
     }
   }
 
+  async function generateAssetWithAi() {
+    if (!selectedCampaign) {
+      setError('Select a campaign first.');
+      return;
+    }
+
+    if (assetForm.assetType === 'form') {
+      setError('AI generation is available for email, sms, social, landing, and task assets.');
+      return;
+    }
+
+    setGeneratingAi(true);
+    setError('');
+    try {
+      const res = await fetch('/api/marketing/ai-campaign-generator', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campaign_name: selectedCampaign.campaign_name,
+          goal: aiForm.goal,
+          audience: aiForm.audience,
+          duration: Number(aiForm.duration) || 30,
+          budget: Number(aiForm.budget) || 5000,
+        }),
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error((body as { error?: string }).error ?? 'AI generation failed');
+      }
+
+      const data = (await res.json()) as {
+        generated?: {
+          email_sequence?: Array<Record<string, unknown>>;
+          sms_messages?: Array<Record<string, unknown>>;
+          linkedin_posts?: Array<Record<string, unknown>>;
+          landing_page_content?: Record<string, unknown>;
+          tasks?: Array<Record<string, unknown>>;
+        };
+      };
+
+      const generated = data.generated;
+      if (!generated) throw new Error('AI returned no content');
+
+      if (assetForm.assetType === 'email') {
+        const first = generated.email_sequence?.[0];
+        if (!first) throw new Error('No email content generated');
+        setAssetForm((prev) => ({
+          ...prev,
+          template_name: valueAsString(first.template_name),
+          subject: valueAsString(first.subject),
+          body: valueAsString(first.body),
+          status: valueAsString(first.status) || 'Draft',
+        }));
+      } else if (assetForm.assetType === 'sms') {
+        const first = generated.sms_messages?.[0];
+        if (!first) throw new Error('No SMS content generated');
+        setAssetForm((prev) => ({
+          ...prev,
+          template_name: valueAsString(first.template_name),
+          message: valueAsString(first.message),
+          status: valueAsString(first.status) || 'Draft',
+        }));
+      } else if (assetForm.assetType === 'social') {
+        const first = generated.linkedin_posts?.[0];
+        if (!first) throw new Error('No social content generated');
+        setAssetForm((prev) => ({
+          ...prev,
+          post_title: valueAsString(first.post_title),
+          platform: valueAsString(first.platform) || 'LinkedIn',
+          post_content: valueAsString(first.post_content),
+          status: valueAsString(first.status) || 'Draft',
+        }));
+      } else if (assetForm.assetType === 'landing') {
+        const page = generated.landing_page_content;
+        if (!page) throw new Error('No landing page content generated');
+        setAssetForm((prev) => ({
+          ...prev,
+          page_name: valueAsString(page.page_name),
+          url_slug: valueAsString(page.url_slug),
+          headline: valueAsString(page.headline),
+          description: valueAsString(page.description),
+          cta: valueAsString(page.cta),
+        }));
+      } else if (assetForm.assetType === 'task') {
+        const first = generated.tasks?.[0];
+        if (!first) throw new Error('No task content generated');
+        setAssetForm((prev) => ({
+          ...prev,
+          task_name: valueAsString(first.task_name),
+          assigned_to: valueAsString(first.assigned_to),
+          due_date: valueAsString(first.due_date).slice(0, 10),
+          status: valueAsString(first.status) || 'Pending',
+        }));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AI generation failed');
+    } finally {
+      setGeneratingAi(false);
+    }
+  }
+
   function renderAssetTable(
     title: string,
     assetType: AssetType,
@@ -694,11 +808,38 @@ export default function MarketingCampaignsPage() {
     );
   }
 
+  function filterSocialPosts(rows: Array<Record<string, unknown>>, group: 'linkedin' | 'youtube' | 'blog' | 'social') {
+    return rows.filter((item) => {
+      const platform = valueAsString(item.platform).toLowerCase().trim();
+      if (group === 'linkedin') return platform === 'linkedin';
+      if (group === 'youtube') return platform === 'youtube';
+      if (group === 'blog') return platform === 'blog';
+      return platform !== 'linkedin' && platform !== 'youtube' && platform !== 'blog';
+    });
+  }
+
+  const detailSocialPosts = details?.social_posts ?? [];
+  const linkedinPosts = filterSocialPosts(detailSocialPosts, 'linkedin');
+  const blogPosts = filterSocialPosts(detailSocialPosts, 'blog');
+  const socialMediaPosts = filterSocialPosts(detailSocialPosts, 'social');
+  const youtubePosts = filterSocialPosts(detailSocialPosts, 'youtube');
+
+  const totalFormSubmissions = (details?.forms ?? []).reduce((sum, form) => sum + valueAsNumber(form.submissions), 0);
+  const totalTaskCount = (details?.tasks ?? []).length;
+  const completedTaskCount = (details?.tasks ?? []).filter((task) => valueAsString(task.status).toLowerCase() === 'completed').length;
+  const publishedSocialCount = detailSocialPosts.filter((post) => valueAsString(post.status).toLowerCase() === 'published').length;
+  const contentAssetCount =
+    (details?.email_templates ?? []).length +
+    (details?.sms_templates ?? []).length +
+    youtubePosts.length +
+    (details?.landing_pages ?? []).length +
+    (details?.forms ?? []).length;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-100">Campaign Module</h1>
-        <p className="text-sm text-slate-400 mt-1">Create campaigns and fully manage campaign assets with edit and delete controls.</p>
+        <h1 className="text-2xl font-bold text-slate-100">Marketing Plan</h1>
+        <p className="text-sm text-slate-400 mt-1">Manage campaign overview, channel calendars, blog-led repurposing, tasks, and analytics in one place.</p>
       </div>
 
       {error && <div className="rounded-lg border border-rose-700 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">{error}</div>}
@@ -722,7 +863,7 @@ export default function MarketingCampaignsPage() {
       </section>
 
       <section className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h2 className="text-sm font-semibold text-slate-200 mb-3">Campaigns</h2>
+        <h2 className="text-sm font-semibold text-slate-200 mb-3">Campaign Overview</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -761,6 +902,50 @@ export default function MarketingCampaignsPage() {
       <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
         <h2 className="text-sm font-semibold text-slate-200">{editingAsset ? `Edit ${editingAsset.assetType} Asset #${editingAsset.assetId}` : 'Create Asset'}</h2>
         <p className="text-xs text-slate-400">Selected campaign: {selectedCampaign?.campaign_name ?? 'None'}</p>
+
+        <div className="rounded-lg border border-slate-700 bg-slate-800/60 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold text-slate-200">AI Content Assistant</h3>
+            <button
+              onClick={generateAssetWithAi}
+              disabled={generatingAi || !selectedCampaignId}
+              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-700 text-white text-xs rounded-lg"
+            >
+              {generatingAi ? 'Generating...' : `Generate ${assetForm.assetType} with AI`}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+            <input
+              value={aiForm.goal}
+              onChange={(e) => setAiForm((p) => ({ ...p, goal: e.target.value }))}
+              placeholder="Goal"
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100"
+            />
+            <input
+              value={aiForm.audience}
+              onChange={(e) => setAiForm((p) => ({ ...p, audience: e.target.value }))}
+              placeholder="Audience"
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100"
+            />
+            <input
+              type="number"
+              min={1}
+              value={aiForm.duration}
+              onChange={(e) => setAiForm((p) => ({ ...p, duration: e.target.value }))}
+              placeholder="Duration Days"
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100"
+            />
+            <input
+              type="number"
+              min={1}
+              value={aiForm.budget}
+              onChange={(e) => setAiForm((p) => ({ ...p, budget: e.target.value }))}
+              placeholder="Budget"
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100"
+            />
+          </div>
+          <p className="text-[11px] text-slate-400">Generate fills the current asset form. Review and click {editingAsset ? 'Update Asset' : 'Create Asset'} to save.</p>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           <select value={assetForm.assetType} onChange={(e) => setAssetForm((p) => ({ ...p, assetType: e.target.value as AssetType }))} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100">
@@ -827,6 +1012,56 @@ export default function MarketingCampaignsPage() {
 
       {details && (
         <section className="space-y-4">
+          {renderAssetTable('LinkedIn Calendar', 'social', linkedinPosts, [
+            { key: 'post_title', label: 'Post' },
+            { key: 'platform', label: 'Platform' },
+            { key: 'post_content', label: 'Content' },
+            { key: 'status', label: 'Status' },
+          ])}
+
+          {renderAssetTable('Social Media Campaign', 'social', socialMediaPosts, [
+            { key: 'post_title', label: 'Post' },
+            { key: 'platform', label: 'Platform' },
+            { key: 'post_content', label: 'Content' },
+            { key: 'status', label: 'Status' },
+          ])}
+
+          {renderAssetTable('Blog Content Calendar', 'social', blogPosts, [
+            { key: 'post_title', label: 'Blog Title' },
+            { key: 'post_content', label: 'Purpose & Notes' },
+            { key: 'scheduled_date', label: 'Publish Date' },
+            { key: 'status', label: 'Status' },
+          ])}
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <h3 className="text-sm font-semibold text-slate-200 mb-3">Content Assets</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Total Assets</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{contentAssetCount}</p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Email Templates</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{(details.email_templates ?? []).length}</p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">YouTube Assets</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{youtubePosts.length}</p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Landing + Forms</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{(details.landing_pages ?? []).length + (details.forms ?? []).length}</p>
+              </div>
+            </div>
+          </div>
+
+          {renderAssetTable('YouTube Content Library', 'social', youtubePosts, [
+            { key: 'post_title', label: 'Post' },
+            { key: 'platform', label: 'Platform' },
+            { key: 'post_content', label: 'Content' },
+            { key: 'status', label: 'Status' },
+          ])}
+
           {renderAssetTable('Email Templates', 'email', details.email_templates ?? [], [
             { key: 'template_name', label: 'Template' },
             { key: 'subject', label: 'Subject' },
@@ -840,18 +1075,29 @@ export default function MarketingCampaignsPage() {
             { key: 'status', label: 'Status' },
           ])}
 
-          {renderAssetTable('Social Posts', 'social', details.social_posts ?? [], [
-            { key: 'post_title', label: 'Post' },
-            { key: 'platform', label: 'Platform' },
-            { key: 'post_content', label: 'Content' },
-            { key: 'status', label: 'Status' },
-          ])}
-
           {renderAssetTable('Landing Pages', 'landing', details.landing_pages ?? [], [
             { key: 'page_name', label: 'Page' },
             { key: 'url_slug', label: 'Slug' },
             { key: 'headline', label: 'Headline' },
           ])}
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <h3 className="text-sm font-semibold text-slate-200 mb-3">Lead Tracking</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Form Submissions</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{totalFormSubmissions}</p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Published Posts</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{publishedSocialCount}</p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Open Tasks</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{Math.max(totalTaskCount - completedTaskCount, 0)}</p>
+              </div>
+            </div>
+          </div>
 
           {renderAssetTable('Forms', 'form', details.forms ?? [], [
             { key: 'form_name', label: 'Form' },
@@ -866,6 +1112,28 @@ export default function MarketingCampaignsPage() {
             { key: 'due_date', label: 'Due Date' },
             { key: 'status', label: 'Status' },
           ])}
+
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <h3 className="text-sm font-semibold text-slate-200 mb-3">Campaign Analytics</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Total Posts</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{detailSocialPosts.length}</p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Blog Pillars</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{blogPosts.length}</p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Tasks Completed</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{completedTaskCount}/{totalTaskCount}</p>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-[11px] uppercase tracking-wide text-slate-500">Completion Rate</p>
+                <p className="mt-1 text-xl font-semibold text-slate-100">{totalTaskCount ? Math.round((completedTaskCount / totalTaskCount) * 100) : 0}%</p>
+              </div>
+            </div>
+          </div>
         </section>
       )}
     </div>
