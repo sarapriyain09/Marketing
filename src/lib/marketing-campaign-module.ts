@@ -100,6 +100,19 @@ export async function ensureCampaignModuleTables(): Promise<void> {
   await runStatement(`
     DO $$
     BEGIN
+      IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'marketing_landing_pages' AND column_name = 'campaignId'
+      ) THEN
+        EXECUTE 'UPDATE marketing_landing_pages SET campaign_id = COALESCE(campaign_id, "campaignId")';
+      END IF;
+    END $$
+  `);
+
+  await runStatement(`
+    DO $$
+    BEGIN
       IF NOT EXISTS (
         SELECT 1
         FROM pg_constraint
@@ -119,6 +132,19 @@ export async function ensureCampaignModuleTables(): Promise<void> {
       ADD COLUMN IF NOT EXISTS fields jsonb DEFAULT '[]'::jsonb,
       ADD COLUMN IF NOT EXISTS submissions integer DEFAULT 0,
       ADD COLUMN IF NOT EXISTS conversion_rate numeric(6,2) DEFAULT 0
+  `);
+
+  await runStatement(`
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'marketing_forms' AND column_name = 'campaignId'
+      ) THEN
+        EXECUTE 'UPDATE marketing_forms SET campaign_id = COALESCE(campaign_id, "campaignId")';
+      END IF;
+    END $$
   `);
 
   await runStatement(`
@@ -179,13 +205,36 @@ export async function ensureCampaignModuleTables(): Promise<void> {
     )
   `);
 
-  await runStatement('CREATE INDEX IF NOT EXISTS idx_marketing_email_templates_campaign_id ON marketing_email_templates(campaign_id)');
-  await runStatement('CREATE INDEX IF NOT EXISTS idx_marketing_sms_templates_campaign_id ON marketing_sms_templates(campaign_id)');
-  await runStatement('CREATE INDEX IF NOT EXISTS idx_marketing_social_posts_campaign_id ON marketing_social_posts(campaign_id)');
-  await runStatement('CREATE INDEX IF NOT EXISTS idx_marketing_landing_pages_campaign_id ON marketing_landing_pages(campaign_id)');
-  await runStatement('CREATE INDEX IF NOT EXISTS idx_marketing_forms_campaign_id ON marketing_forms(campaign_id)');
-  await runStatement('CREATE INDEX IF NOT EXISTS idx_marketing_campaign_tasks_campaign_id ON marketing_campaign_tasks(campaign_id)');
-  await runStatement('CREATE INDEX IF NOT EXISTS idx_marketing_campaign_activities_campaign_id ON marketing_campaign_activities(campaign_id)');
+  await runStatement(`
+    DO $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_email_templates' AND column_name = 'campaign_id') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_email_templates_campaign_id ON marketing_email_templates(campaign_id)';
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_sms_templates' AND column_name = 'campaign_id') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_sms_templates_campaign_id ON marketing_sms_templates(campaign_id)';
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_social_posts' AND column_name = 'campaign_id') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_social_posts_campaign_id ON marketing_social_posts(campaign_id)';
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_landing_pages' AND column_name = 'campaign_id') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_landing_pages_campaign_id ON marketing_landing_pages(campaign_id)';
+      ELSIF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_landing_pages' AND column_name = 'campaignId') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_landing_pages_campaignid ON marketing_landing_pages("campaignId")';
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_forms' AND column_name = 'campaign_id') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_forms_campaign_id ON marketing_forms(campaign_id)';
+      ELSIF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_forms' AND column_name = 'campaignId') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_forms_campaignid ON marketing_forms("campaignId")';
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_campaign_tasks' AND column_name = 'campaign_id') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_campaign_tasks_campaign_id ON marketing_campaign_tasks(campaign_id)';
+      END IF;
+      IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'marketing_campaign_activities' AND column_name = 'campaign_id') THEN
+        EXECUTE 'CREATE INDEX IF NOT EXISTS idx_marketing_campaign_activities_campaign_id ON marketing_campaign_activities(campaign_id)';
+      END IF;
+    END $$
+  `);
 
   bootstrapped = true;
 }
