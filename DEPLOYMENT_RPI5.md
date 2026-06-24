@@ -5,10 +5,23 @@ Date: 2026-06-18
 ## Target Environment
 - Host: sarapriyain@192.168.0.64
 - Device: Splendid-R1 (Raspberry Pi 5)
-- App path: /home/sarapriyain/Projects/Marketing
+- App path: /home/sarapriyain/Projects/app/marketing
 - PM2 app: marketing
 - Public domain: marketing.velynxia.com
 - Tunnel process: splendid-crm-tunnel (PM2-managed cloudflared)
+
+## Today Learnings (2026-06-24)
+- In app-growth ecosystem, each app is deployed from its own folder and restarted by its matching PM2 process. Never deploy one app from another app folder.
+- Verified Marketing target: `/home/sarapriyain/Projects/app/marketing` with PM2 process `marketing`.
+- Related app mapping (for cross-check before any deploy):
+	- CRM: `/home/sarapriyain/Projects/app/crm` -> `splendid-crm`
+	- Sales: `/home/sarapriyain/Projects/app/sales` -> `sales`
+	- Automation: `/home/sarapriyain/Projects/app/automation` -> `automation`
+	- Analytics: `/home/sarapriyain/Projects/app/analytics` -> `analytics`
+	- CallCRM API: `/home/sarapriyain/Projects/app/callcrm/apps/api` -> `callcrm-api`
+	- CallCRM Web: `/home/sarapriyain/Projects/app/callcrm/apps/web` -> `callcrm-web`
+- Build and restart sequence should stay strict: sync files -> `npm run build` in target app folder -> `pm2 restart <app> --update-env` -> `pm2 save`.
+- For this marketing app, campaign planning data now follows channel split + blog-led model (LinkedIn, Social, Blog, YouTube), so deployment checks should include `/marketing/dashboard`, `/marketing/campaigns`, and `/marketing/tasks`.
 
 ## Standard Update Process
 1. Make changes in this repository.
